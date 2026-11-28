@@ -1,5 +1,9 @@
 # HANGAR · 战雷涂装工坊 v1.0.0 正式版
 
+[![Build Windows Installer](https://github.com/sxzxh/hangar-wt-skin-studio/actions/workflows/build.yml/badge.svg)](https://github.com/sxzxh/hangar-wt-skin-studio/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/sxzxh/hangar-wt-skin-studio)](https://github.com/sxzxh/hangar-wt-skin-studio/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 > 非官方、本地离线的 3D 模型涂装绘制工作台。支持 STL / OBJ / GLTF / GLB / ZIP 模型包，直接在三维模型表面绘制贴图，并提供保持原生纹理的独立贴花对象、按部件绘制、工程保存、UV 查看与多格式导出。启动后是空工作区，不内置示例载具，所有模型均由用户本地导入。
 
 ![HANGAR 工作台](docs/preview.png)
@@ -30,7 +34,7 @@
 
 ## 快速开始（Windows）
 
-> 仓库不包含构建产物；请从 GitHub Releases 下载安装包，或按“开发与打包”自行构建。
+> 仓库不包含构建产物；请从 [GitHub Releases](https://github.com/sxzxh/hangar-wt-skin-studio/releases/latest) 下载安装包，或按“开发与打包”自行构建。
 
 **方式一：安装版（推荐）**
 
