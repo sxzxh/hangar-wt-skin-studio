@@ -1,0 +1,16 @@
+node_modules/
+dist/
+release/
+install-test/
+program-body/
+*.log
+*.tmp
+*.hangar
+test-*.mjs
+debug-*.mjs
+verify-*.mjs
+*-test*.png
+docs-preview-tmp.png
+*.blockmap
+Thumbs.db
+.DS_Store

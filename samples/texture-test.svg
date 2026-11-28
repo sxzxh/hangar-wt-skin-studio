@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#b8ae92"/>
+  <rect x="16" y="16" width="480" height="480" fill="none" stroke="#20251f" stroke-width="14"/>
+  <rect x="16" y="16" width="240" height="240" fill="#6b7458"/>
+  <rect x="256" y="16" width="240" height="240" fill="#9b493b"/>
+  <rect x="16" y="256" width="240" height="240" fill="#4d5f69"/>
+  <rect x="256" y="256" width="240" height="240" fill="#d4c9ae"/>
+  <path d="M241 16v480M16 241h480" stroke="#20251f" stroke-width="8"/>
+  <circle cx="256" cy="256" r="64" fill="none" stroke="#e8dfc8" stroke-width="10"/>
+  <path d="M256 148v216M148 256h216" stroke="#e8dfc8" stroke-width="8"/>
+  <text x="256" y="277" text-anchor="middle" fill="#e8dfc8" font-family="Arial Narrow, sans-serif" font-size="36" font-weight="700" letter-spacing="6">UV TEST</text>
+</svg>
