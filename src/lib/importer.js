@@ -1695,9 +1695,8 @@ async function buildModelFromScene(scene, meta, options = {}) {
   const sourceSkinTextureName = largestMaterialTextureName(source);
   const vehicleKind = detectVehicleKind(source, meta);
   const bodyOnlyRequested = Boolean(options.bodyOnly);
-  const fullVehicleKind =
-    vehicleKind === 'tank' || vehicleKind === 'helicopter' || vehicleKind === 'ship';
-  const applyBodyOnly = bodyOnlyRequested && !fullVehicleKind;
+  const fullVehicleKind = vehicleKind !== 'aircraft';
+  const applyBodyOnly = bodyOnlyRequested && vehicleKind === 'aircraft';
   let bodyOnlyInfo = null;
   if (applyBodyOnly) {
     const extracted = extractBodyOnlySource(source);
