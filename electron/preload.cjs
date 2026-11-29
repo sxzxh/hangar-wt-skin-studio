@@ -40,6 +40,8 @@ contextBridge.exposeInMainWorld('desktop', {
     status: () => ipcRenderer.invoke('hangar:extractor-status'),
     ensure: () => ipcRenderer.invoke('hangar:extractor-ensure'),
     install: () => ipcRenderer.invoke('hangar:extractor-download'),
+    runHeadless: (payload) =>
+      ipcRenderer.invoke('hangar:extractor-run-headless', payload),
     launch: () => ipcRenderer.invoke('hangar:extractor-launch'),
     onProgress: (callback) => {
       const listener = (_event, payload) => callback(payload);

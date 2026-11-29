@@ -1119,6 +1119,51 @@ class WarpaintApp {
     );
   }
 
+  async runAutoExtractor() {
+    const vehicle = this.state.extractVehicleId;
+    const gameDir = this.state.cdkSettings?.gameDir || '';
+    const outputDir = this.state.cdkSettings?.outputDir || '';
+    if (!vehicle) {
+      this.toasts.error('请先导入官方范本以确定载具');
+      return;
+    }
+    if (!gameDir) {
+      this.toasts.error('请先选择战雷游戏目录');
+      return;
+    }
+    if (!outputDir) {
+      this.toasts.error('请先选择模型输出目录');
+      return;
+    }
+    const button = this.el.extractRunBtn;
+    if (button) button.disabled = true;
+    if (this.el.extractorProgressText) {
+      this.el.extractorProgressText.textContent = '正在读取 GRP、导出模型和贴图…';
+    }
+    this.updateCdkStatus(`正在自动提取 ${vehicle}…`);
+    try {
+      const result = await window.desktop?.extractor?.runHeadless({
+        gameDir,
+        vehicle,
+        outputDir,
+      });
+      if (!result?.ok) {
+        this.updateCdkStatus(`自动提取失败：${result?.error || '未知错误'}`);
+        this.toasts.error(
+          `自动提取失败：${result?.error || '未知错误'}`,
+          9000,
+        );
+        return;
+      }
+      this.updateCdkStatus(
+        `提取完成：${result.payload?.model || vehicle} · ${result.files?.length || 0} 个文件`,
+      );
+      await this.importExtractedBundle(result);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
   async runExtractor() {
     const vehicle = this.state.extractVehicleId;
     if (!vehicle) {
@@ -1212,8 +1257,7 @@ class WarpaintApp {
     });
     this.el.cdkLaunchBtn?.addEventListener('click', () => this.launchBuiltinExtractor());
     this.el.cdkWatchBtn?.addEventListener('click', () => this.toggleCdkWatch());
-    this.el.extractRunBtn?.addEventListener('click', () => this.installAndLaunchExtractor());
-    this.el.extractorInstallBtn?.addEventListener('click', () => this.installExtractor());
+    this.el.extractRunBtn?.addEventListener('click', () => this.runAutoExtractor());
     this.el.extractCommand?.addEventListener('change', () => {
       this.state.cdkSettings.commandTemplate = this.el.extractCommand.value;
       window.desktop?.cdk?.saveSettings({
@@ -1267,10 +1311,6 @@ class WarpaintApp {
               `正在下载内置提取器 ${percent.toFixed(0)}% · ${formatBytes(received)} / ${formatBytes(total)}`;
           }
         },
-      );
-      this._extractorAutoTimer = setTimeout(
-        () => this.autoEnsureExtractor(),
-        1800,
       );
     }
   }

@@ -571,6 +571,94 @@ async function extractorStatus() {
   };
 }
 
+function headlessExtractorPath() {
+  const packaged = path.join(process.resourcesPath, 'extractor', 'DagorHeadless.exe');
+  if (fs.existsSync(packaged)) return packaged;
+  return path.join(__dirname, 'extractor', 'DagorHeadless.exe');
+}
+
+async function runHeadlessExtractor({ gameDir, vehicle, outputDir }) {
+  const executable = headlessExtractorPath();
+  const stat = await fsp.stat(executable).catch(() => null);
+  if (!stat?.isFile()) throw new Error('内置 Dagor 提取器缺失');
+  await fsp.mkdir(outputDir, { recursive: true });
+  const log = [];
+  const result = await new Promise((resolve) => {
+    let settled = false;
+    const child = spawn(
+      executable,
+      ['--game', gameDir, '--vehicle', vehicle, '--out', outputDir],
+      { cwd: path.dirname(executable), windowsHide: true },
+    );
+    const timer = setTimeout(() => {
+      try {
+        child.kill();
+      } catch {
+        /* ignore */
+      }
+      if (!settled) {
+        settled = true;
+        resolve({ code: -2, log: [...log, '提取超时（5 分钟）'].join('\n') });
+      }
+    }, 5 * 60 * 1000);
+    const onData = (chunk) => {
+      const text = decodeToolOutput(chunk);
+      log.push(text);
+      if (log.join('').length > 12000) log.shift();
+    };
+    child.stdout?.on('data', onData);
+    child.stderr?.on('data', onData);
+    child.on('error', (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({ code: -1, log: error.message || String(error) });
+    });
+    child.on('close', (code) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({ code, log: log.join('') });
+    });
+  });
+  if (result.code !== 0) {
+    throw new Error(
+      `Dagor 提取器退出码 ${result.code}：${String(result.log || '').trim().slice(-1800)}`,
+    );
+  }
+  const lines = String(result.log || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .reverse();
+  let payload = null;
+  for (const line of lines) {
+    if (!line.startsWith('{')) continue;
+    try {
+      const parsed = JSON.parse(line);
+      if (parsed && typeof parsed.ok === 'boolean') {
+        payload = parsed;
+        break;
+      }
+    } catch {
+      /* ignore log line */
+    }
+  }
+  if (!payload?.ok) {
+    throw new Error(payload?.error || 'Dagor 提取器没有返回有效结果');
+  }
+  const modelPath = payload.obj || (await findLatestModel(outputDir));
+  if (!modelPath) throw new Error('Dagor 提取器没有输出 OBJ');
+  const files = await collectCdkBundle(path.dirname(modelPath), modelPath);
+  return {
+    modelPath,
+    root: path.dirname(modelPath),
+    files,
+    payload,
+    log: String(result.log || '').trim().slice(-1800),
+  };
+}
+
 let extractorDownloadPromise = null;
 
 async function ensureExtractor() {
@@ -881,6 +969,21 @@ function registerIpc() {
 
   ipcMain.handle('hangar:extractor-download', async () => {
     return downloadExtractor();
+  });
+
+  ipcMain.handle('hangar:extractor-run-headless', async (_event, payload = {}) => {
+    try {
+      const gameDir = String(payload.gameDir || '');
+      const vehicle = String(payload.vehicle || '').trim();
+      const outputDir = String(payload.outputDir || '');
+      if (!gameDir) throw new Error('请先选择战雷游戏目录');
+      if (!vehicle) throw new Error('请先导入官方范本以确定载具');
+      if (!outputDir) throw new Error('请先选择模型输出目录');
+      const result = await runHeadlessExtractor({ gameDir, vehicle, outputDir });
+      return { ok: true, ...result };
+    } catch (error) {
+      return { ok: false, error: error.message || String(error) };
+    }
   });
 
   ipcMain.handle('hangar:extractor-launch', async () => {

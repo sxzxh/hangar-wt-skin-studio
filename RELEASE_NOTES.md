@@ -19,8 +19,8 @@
 - 高精度刻蚀改为表面本地平面直绘贴花对象，不再经过屏幕蒙版与 4K 图层重采样。
 - 模型导入完成后新增“添加官方范本？”选项卡。
 - 载具包扩展到直升机、舰船和完整模型飞机。
-- 新增 **从官方范本提取载具**：选择 `template_*` 文件夹确定载具 ID，再启动内置 Dagor Asset Explorer，监听输出目录并自动导入 OBJ / GLB / GLTF。
-- 首次启动会在后台自动从官方 GitHub Release 下载约 39 MB 内置提取器，保存到 `%APPDATA%\warpaint-studio\tools`，之后可离线使用；失败时可在面板手动重试。
+- 新增 **从官方范本自动提取载具**：选择 `template_*` 文件夹确定载具 ID，再选择战雷游戏目录；程序用内置 Dagor Headless 定位 GRP、加载 DXP、导出 OBJ + PNG 贴图并自动导入，不再需要打开 GUI 手动选择模型。
+- 安装包直接携带 Dagor Headless（约 31 MB），无需联网下载；支持 `replace_tex` 范本和 DXP 贴图转换。
 - 支持只有 `replace_tex`、没有 `set_tex` 的官方范本，并从 TGA 文件名推导材质；工具日志自动兼容 UTF-8 / GBK。
 - 版本号升级为 1.3.0，界面显示 v1.3.0。
 
