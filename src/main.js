@@ -931,8 +931,7 @@ class WarpaintApp {
     }
     if (this.el.extractCommand) {
       this.el.extractCommand.value =
-        this.state.cdkSettings.commandTemplate ||
-        '"{exe}" --game "{game}" --vehicle "{vehicle}" --out "{output}"';
+        this.state.cdkSettings.commandTemplate || '';
     }
     this.updateCdkUI();
     openDialog(this.el.cdkDialog);
@@ -965,9 +964,7 @@ class WarpaintApp {
         this.state.extractVehicleId || '未确定';
     }
     if (this.el.extractCommand && !this.el.extractCommand.value) {
-      this.el.extractCommand.value =
-        settings.commandTemplate ||
-        '"{exe}" --game "{game}" --vehicle "{vehicle}" --out "{output}"';
+      this.el.extractCommand.value = settings.commandTemplate || '';
     }
     if (this.el.cdkTemplatePath && !this.state.tankTemplateProfile) {
       this.el.cdkTemplatePath.textContent = '未添加';
@@ -1056,12 +1053,15 @@ class WarpaintApp {
       return;
     }
     const command = this.el.extractCommand?.value.trim() || '';
-    if (!command) {
-      this.toasts.error('请填写提取工具命令模板');
-      return;
-    }
     if (!this.state.cdkSettings?.executable) {
       this.toasts.error('请先选择资产提取工具');
+      return;
+    }
+    const isScript = /\.(bat|cmd)$/i.test(
+      this.state.cdkSettings.executable,
+    );
+    if (!command && !isScript) {
+      this.toasts.error('请填写提取工具命令模板');
       return;
     }
     if (!this.state.cdkSettings?.gameDir) {

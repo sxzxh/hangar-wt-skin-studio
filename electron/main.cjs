@@ -436,6 +436,19 @@ async function collectCdkBundle(root, selectedObj) {
   return files;
 }
 
+function decodeToolOutput(chunk) {
+  const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+  } catch {
+    try {
+      return new TextDecoder('gbk').decode(buffer);
+    } catch {
+      return buffer.toString('utf8');
+    }
+  }
+}
+
 function interpolateExtractorCommand(template, values) {
   return String(template || '').replace(
     /\{(exe|game|vehicle|output)\}/g,
@@ -452,13 +465,25 @@ async function runExtractorCommand(settings, vehicle) {
   if (!gameDir) throw new Error('请先选择战雷游戏目录');
   if (!outputDir) throw new Error('请先选择模型输出目录');
   if (!vehicle) throw new Error('请先导入官方范本以确定载具');
-  if (!template) throw new Error('请填写提取工具命令模板');
-  const command = interpolateExtractorCommand(template, {
-    exe: executable,
-    game: gameDir,
-    vehicle,
-    output: outputDir,
-  });
+  const isScript = /\.(bat|cmd)$/i.test(executable);
+  if (!template && !isScript) throw new Error('请填写提取工具命令模板');
+  const command = isScript
+    ? `"${executable}"`
+    : interpolateExtractorCommand(template, {
+        exe: executable,
+        game: gameDir,
+        vehicle,
+        output: outputDir,
+      });
+  const env = isScript
+    ? {
+        ...process.env,
+        HANGAR_EXE: executable,
+        HANGAR_GAME: gameDir,
+        HANGAR_VEHICLE: vehicle,
+        HANGAR_OUTPUT: outputDir,
+      }
+    : process.env;
   const log = [];
   const result = await new Promise((resolve) => {
     let settled = false;
@@ -472,6 +497,7 @@ async function runExtractorCommand(settings, vehicle) {
     try {
       child = spawn(command, {
         cwd: path.dirname(executable),
+        env,
         shell: true,
         windowsHide: true,
       });
@@ -488,11 +514,11 @@ async function runExtractorCommand(settings, vehicle) {
       finish({ code: -2, log: [...log, '提取超时（10 分钟）'].join('\n') });
     }, 10 * 60 * 1000);
     child.stdout?.on('data', (chunk) => {
-      log.push(String(chunk));
+      log.push(decodeToolOutput(chunk));
       if (log.join('').length > 8000) log.shift();
     });
     child.stderr?.on('data', (chunk) => {
-      log.push(String(chunk));
+      log.push(decodeToolOutput(chunk));
       if (log.join('').length > 8000) log.shift();
     });
     child.on('error', (error) => {

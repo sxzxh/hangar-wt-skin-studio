@@ -18,3 +18,5 @@ Thumbs.db
 cdk-test/
 extract-test/
 test-extractor*.mjs
+tpl-no-set/
+test-no-set.mjs
