@@ -413,6 +413,11 @@ const IDS = {
   cdkStatusText: 'cdkStatusText',
   cdkTemplateInput: 'cdkTemplateInput',
   cdkManualInput: 'cdkManualInput',
+  extractVehicleId: 'extractVehicleId',
+  extractGamePath: 'extractGamePath',
+  extractChooseGame: 'extractChooseGame',
+  extractRunBtn: 'extractRunBtn',
+  extractCommand: 'extractCommand',
   exportUvLabel: 'exportUvLabel',
   exportProgress: 'exportProgress',
   exportProgressBar: 'exportProgressBar',
@@ -539,8 +544,9 @@ class WarpaintApp {
       exportFormat: 'glb',
       tankTemplateId: 'auto',
       tankTemplateProfile: null,
-      cdkSettings: { executable: '', outputDir: '' },
+      cdkSettings: { executable: '', gameDir: '', outputDir: '', commandTemplate: '' },
       cdkWatching: false,
+      extractVehicleId: '',
       lastExportBase: '',
       assetCount: 0,
       importing: false,
@@ -911,7 +917,7 @@ class WarpaintApp {
 
   async openCdkDialog() {
     if (!window.desktop?.cdk) {
-      this.toasts.error('CDK 接入仅在桌面版可用');
+      this.toasts.error('资产提取接入仅在桌面版可用');
       return;
     }
     const result = await window.desktop.cdk.getSettings();
@@ -919,9 +925,25 @@ class WarpaintApp {
     if (this.state.tankTemplateProfile && this.el.cdkTemplatePath) {
       this.el.cdkTemplatePath.textContent =
         this.state.tankTemplateProfile.folder || '已添加';
+      this.state.extractVehicleId = this.deriveVehicleId(
+        this.state.tankTemplateProfile,
+      );
+    }
+    if (this.el.extractCommand) {
+      this.el.extractCommand.value =
+        this.state.cdkSettings.commandTemplate ||
+        '"{exe}" --game "{game}" --vehicle "{vehicle}" --out "{output}"';
     }
     this.updateCdkUI();
     openDialog(this.el.cdkDialog);
+  }
+
+  deriveVehicleId(profile) {
+    if (!profile) return '';
+    return String(profile.blkName || '')
+      .replace(/\.blk$/i, '')
+      .replace(/^template_/i, '') ||
+      String(profile.folder || '').replace(/^template_/i, '');
   }
 
   updateCdkUI() {
@@ -934,12 +956,25 @@ class WarpaintApp {
       this.el.cdkOutputPath.textContent = settings.outputDir || '未设置';
       this.el.cdkOutputPath.title = settings.outputDir || '';
     }
+    if (this.el.extractGamePath) {
+      this.el.extractGamePath.textContent = settings.gameDir || '未设置';
+      this.el.extractGamePath.title = settings.gameDir || '';
+    }
+    if (this.el.extractVehicleId) {
+      this.el.extractVehicleId.textContent =
+        this.state.extractVehicleId || '未确定';
+    }
+    if (this.el.extractCommand && !this.el.extractCommand.value) {
+      this.el.extractCommand.value =
+        settings.commandTemplate ||
+        '"{exe}" --game "{game}" --vehicle "{vehicle}" --out "{output}"';
+    }
     if (this.el.cdkTemplatePath && !this.state.tankTemplateProfile) {
       this.el.cdkTemplatePath.textContent = '未添加';
     }
     if (this.el.cdkWatchBtn) {
       const label = this.el.cdkWatchBtn.querySelector('span:last-child');
-      if (label) label.textContent = this.state.cdkWatching ? '停止监听' : '开始监听';
+      if (label) label.textContent = this.state.cdkWatching ? '停止监听' : '监听输出目录';
     }
   }
 
@@ -952,7 +987,7 @@ class WarpaintApp {
     if (!result?.ok || result.canceled) return;
     this.state.cdkSettings = result.settings;
     this.updateCdkUI();
-    this.updateCdkStatus('已设置 CDK 程序路径');
+    this.updateCdkStatus('已设置资产提取工具');
   }
 
   async chooseCdkOutput() {
@@ -960,23 +995,31 @@ class WarpaintApp {
     if (!result?.ok || result.canceled) return;
     this.state.cdkSettings = result.settings;
     this.updateCdkUI();
-    this.updateCdkStatus('已设置 OBJ 导出目录');
+    this.updateCdkStatus('已设置模型输出目录');
+  }
+
+  async chooseExtractorGame() {
+    const result = await window.desktop?.cdk?.chooseGame();
+    if (!result?.ok || result.canceled) return;
+    this.state.cdkSettings = result.settings;
+    this.updateCdkUI();
+    this.updateCdkStatus('已设置战雷游戏目录');
   }
 
   async launchCdk() {
     if (!this.state.cdkSettings?.executable) {
-      this.toasts.error('请先选择 CDK / Asset Viewer 程序');
+      this.toasts.error('请先选择资产提取工具');
       return;
     }
     const result = await window.desktop?.cdk?.launch(
       this.state.cdkSettings.executable,
     );
     if (!result?.ok) {
-      this.toasts.error(`CDK 启动失败：${result?.error || '未知错误'}`);
+      this.toasts.error(`工具启动失败：${result?.error || '未知错误'}`);
       return;
     }
-    this.toasts.success('CDK 已启动，请在 GUI 中选择载具并导出 OBJ', 5000);
-    this.updateCdkStatus('CDK 已启动；导出 OBJ 后会自动导入。');
+    this.toasts.success('提取工具已启动；导出模型后会自动导入', 5000);
+    this.updateCdkStatus('工具已启动；开启监听后，新输出的模型会自动导入。');
   }
 
   async toggleCdkWatch() {
@@ -1006,24 +1049,61 @@ class WarpaintApp {
     );
   }
 
-  async importCdkObject(objPath) {
-    if (this.state.busy || this.state.importing) {
-      this.toasts.show('当前正在导入模型，CDK 导出稍后重试', 'info', 3000);
+  async runExtractor() {
+    const vehicle = this.state.extractVehicleId;
+    if (!vehicle) {
+      this.toasts.error('请先导入官方范本以确定载具');
       return;
     }
-    this.updateCdkStatus(`发现 OBJ：${objPath}`);
-    const result = await window.desktop?.cdk?.readBundle(objPath);
-    if (!result?.ok) {
-      this.toasts.error(`CDK OBJ 读取失败：${result?.error || '未知错误'}`);
+    const command = this.el.extractCommand?.value.trim() || '';
+    if (!command) {
+      this.toasts.error('请填写提取工具命令模板');
       return;
     }
-    const files = result.files.map(
+    if (!this.state.cdkSettings?.executable) {
+      this.toasts.error('请先选择资产提取工具');
+      return;
+    }
+    if (!this.state.cdkSettings?.gameDir) {
+      this.toasts.error('请先选择战雷游戏目录');
+      return;
+    }
+    if (!this.state.cdkSettings?.outputDir) {
+      this.toasts.error('请先选择模型输出目录');
+      return;
+    }
+    this.state.cdkSettings.commandTemplate = command;
+    await window.desktop?.cdk?.saveSettings({
+      commandTemplate: command,
+      executable: this.state.cdkSettings.executable,
+      gameDir: this.state.cdkSettings.gameDir,
+      outputDir: this.state.cdkSettings.outputDir,
+    });
+    const button = this.el.extractRunBtn;
+    if (button) button.disabled = true;
+    this.updateCdkStatus(`正在提取 ${vehicle}，请稍候…`);
+    try {
+      const result = await window.desktop.cdk.run(vehicle);
+      if (!result?.ok) {
+        this.updateCdkStatus(`提取失败：${result?.error || '未知错误'}`);
+        this.toasts.error(`提取失败：${result?.error || '未知错误'}`, 7000);
+        return;
+      }
+      this.updateCdkStatus(`提取完成：${result.modelPath}`);
+      await this.importExtractedBundle(result);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  async importExtractedBundle(result) {
+    const files = (result.files || []).map(
       (file) =>
         new File([file.data], file.name, {
-          type: /\.obj$/i.test(file.name)
+          type: /\.(obj|mtl|gltf)$/i.test(file.name)
             ? 'text/plain'
-            : /\.mtl$/i.test(file.name)
-              ? 'text/plain'
+            : /\.(glb|bin)$/i.test(file.name)
+              ? 'application/octet-stream'
               : 'application/octet-stream',
         }),
     );
@@ -1034,16 +1114,38 @@ class WarpaintApp {
     await this.handleModelImport(files);
   }
 
+  async importCdkObject(modelPath) {
+    if (this.state.busy || this.state.importing) {
+      this.toasts.show('当前正在导入模型，提取输出稍后重试', 'info', 3000);
+      return;
+    }
+    this.updateCdkStatus(`发现模型：${modelPath}`);
+    const result = await window.desktop?.cdk?.readBundle(modelPath);
+    if (!result?.ok) {
+      this.toasts.error(`模型读取失败：${result?.error || '未知错误'}`);
+      return;
+    }
+    await this.importExtractedBundle(result);
+  }
+
   bindCdkControls() {
     this.el.cdkExtractBtn?.addEventListener('click', () => this.openCdkDialog());
     this.el.emptyCdkExtractBtn?.addEventListener('click', () => this.openCdkDialog());
     this.el.cdkChooseExe?.addEventListener('click', () => this.chooseCdkExecutable());
     this.el.cdkChooseOutput?.addEventListener('click', () => this.chooseCdkOutput());
+    this.el.extractChooseGame?.addEventListener('click', () => this.chooseExtractorGame());
     this.el.cdkChooseTemplate?.addEventListener('click', () => {
       this.el.cdkTemplateInput?.click();
     });
     this.el.cdkLaunchBtn?.addEventListener('click', () => this.launchCdk());
     this.el.cdkWatchBtn?.addEventListener('click', () => this.toggleCdkWatch());
+    this.el.extractRunBtn?.addEventListener('click', () => this.runExtractor());
+    this.el.extractCommand?.addEventListener('change', () => {
+      this.state.cdkSettings.commandTemplate = this.el.extractCommand.value;
+      window.desktop?.cdk?.saveSettings({
+        commandTemplate: this.state.cdkSettings.commandTemplate,
+      });
+    });
     this.el.cdkManualImportBtn?.addEventListener('click', () => {
       this.el.cdkManualInput?.click();
     });
@@ -1056,10 +1158,17 @@ class WarpaintApp {
       if (imported) {
         const profile = this.state.tankTemplateProfile;
         this._cdkPendingTemplate = profile ? { profile } : null;
+        this.state.extractVehicleId = this.deriveVehicleId(profile);
         if (this.el.cdkTemplatePath) {
           this.el.cdkTemplatePath.textContent = profile?.folder || '已添加';
         }
-        this.updateCdkStatus(`官方范本已应用：${profile?.folder || ''}`);
+        if (this.el.extractVehicleId) {
+          this.el.extractVehicleId.textContent =
+            this.state.extractVehicleId || '未确定';
+        }
+        this.updateCdkStatus(
+          `官方范本已应用：${profile?.folder || ''} · 载具 ${this.state.extractVehicleId || '未识别'}`,
+        );
       }
     });
     this.el.cdkManualInput?.addEventListener('change', async () => {

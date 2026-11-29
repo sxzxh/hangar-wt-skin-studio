@@ -323,10 +323,13 @@ async function createWindow() {
   await mainWindow.loadURL(url);
 }
 
-const CDK_SETTINGS_NAME = 'cdk-settings.json';
+const CDK_SETTINGS_NAME = 'asset-extractor-settings.json';
 const CDK_BUNDLE_EXTENSIONS = new Set([
   '.obj',
   '.mtl',
+  '.glb',
+  '.gltf',
+  '.bin',
   '.png',
   '.jpg',
   '.jpeg',
@@ -338,6 +341,7 @@ const CDK_BUNDLE_EXTENSIONS = new Set([
 let cdkWatchTimer = null;
 let cdkNotifyTimer = null;
 let cdkKnownObjs = new Set();
+const MODEL_FILE_RE = /\.(obj|glb|gltf)$/i;
 
 function cdkSettingsPath() {
   return path.join(app.getPath('userData'), CDK_SETTINGS_NAME);
@@ -349,10 +353,13 @@ async function loadCdkSettings() {
     const parsed = JSON.parse(raw);
     return {
       executable: typeof parsed.executable === 'string' ? parsed.executable : '',
+      gameDir: typeof parsed.gameDir === 'string' ? parsed.gameDir : '',
       outputDir: typeof parsed.outputDir === 'string' ? parsed.outputDir : '',
+      commandTemplate:
+        typeof parsed.commandTemplate === 'string' ? parsed.commandTemplate : '',
     };
   } catch {
-    return { executable: '', outputDir: '' };
+    return { executable: '', gameDir: '', outputDir: '', commandTemplate: '' };
   }
 }
 
@@ -361,8 +368,13 @@ async function saveCdkSettings(next) {
   const merged = {
     executable:
       typeof next?.executable === 'string' ? next.executable : current.executable,
+    gameDir: typeof next?.gameDir === 'string' ? next.gameDir : current.gameDir,
     outputDir:
       typeof next?.outputDir === 'string' ? next.outputDir : current.outputDir,
+    commandTemplate:
+      typeof next?.commandTemplate === 'string'
+        ? next.commandTemplate
+        : current.commandTemplate,
   };
   await fsp.mkdir(path.dirname(cdkSettingsPath()), { recursive: true });
   await fsp.writeFile(cdkSettingsPath(), JSON.stringify(merged, null, 2), 'utf8');
@@ -382,7 +394,7 @@ async function scanObjTree(root, depth = 0, out = []) {
     const full = path.join(root, entry.name);
     if (entry.isDirectory()) {
       await scanObjTree(full, depth + 1, out);
-    } else if (entry.isFile() && /\.obj$/i.test(entry.name)) {
+    } else if (entry.isFile() && MODEL_FILE_RE.test(entry.name)) {
       out.push(full);
     }
   }
@@ -409,7 +421,7 @@ async function collectCdkBundle(root, selectedObj) {
       if (!entry.isFile()) continue;
       const ext = path.extname(entry.name).toLowerCase();
       const isSelected = path.resolve(full) === path.resolve(selectedObj);
-      if (ext === '.obj' && !isSelected) continue;
+      if (MODEL_FILE_RE.test(ext) && !isSelected) continue;
       if (!isSelected && !CDK_BUNDLE_EXTENSIONS.has(ext)) continue;
       const stat = await fsp.stat(full).catch(() => null);
       if (!stat || stat.size > 256 * 1024 * 1024) continue;
@@ -422,6 +434,100 @@ async function collectCdkBundle(root, selectedObj) {
   };
   await walk(root, 0);
   return files;
+}
+
+function interpolateExtractorCommand(template, values) {
+  return String(template || '').replace(
+    /\{(exe|game|vehicle|output)\}/g,
+    (_match, key) => values[key] || '',
+  );
+}
+
+async function runExtractorCommand(settings, vehicle) {
+  const executable = String(settings.executable || '');
+  const gameDir = String(settings.gameDir || '');
+  const outputDir = String(settings.outputDir || '');
+  const template = String(settings.commandTemplate || '').trim();
+  if (!executable) throw new Error('请先选择资产提取工具');
+  if (!gameDir) throw new Error('请先选择战雷游戏目录');
+  if (!outputDir) throw new Error('请先选择模型输出目录');
+  if (!vehicle) throw new Error('请先导入官方范本以确定载具');
+  if (!template) throw new Error('请填写提取工具命令模板');
+  const command = interpolateExtractorCommand(template, {
+    exe: executable,
+    game: gameDir,
+    vehicle,
+    output: outputDir,
+  });
+  const log = [];
+  const result = await new Promise((resolve) => {
+    let settled = false;
+    let child;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(value);
+    };
+    try {
+      child = spawn(command, {
+        cwd: path.dirname(executable),
+        shell: true,
+        windowsHide: true,
+      });
+    } catch (error) {
+      resolve({ code: -1, log: error.message || String(error) });
+      return;
+    }
+    const timer = setTimeout(() => {
+      try {
+        child.kill();
+      } catch {
+        /* ignore */
+      }
+      finish({ code: -2, log: [...log, '提取超时（10 分钟）'].join('\n') });
+    }, 10 * 60 * 1000);
+    child.stdout?.on('data', (chunk) => {
+      log.push(String(chunk));
+      if (log.join('').length > 8000) log.shift();
+    });
+    child.stderr?.on('data', (chunk) => {
+      log.push(String(chunk));
+      if (log.join('').length > 8000) log.shift();
+    });
+    child.on('error', (error) => {
+      finish({ code: -1, log: error.message || String(error) });
+    });
+    child.on('close', (code) => finish({ code, log: log.join('') }));
+  });
+  if (result.code !== 0) {
+    const logText = String(result.log || '').trim().slice(-1600);
+    throw new Error(
+      `提取工具退出码 ${result.code}${logText ? `：${logText}` : ''}`,
+    );
+  }
+  await new Promise((resolve) => setTimeout(resolve, 900));
+  const modelPath = await findLatestModel(outputDir);
+  if (!modelPath) throw new Error('提取完成，但输出目录中没有 OBJ / GLB / GLTF');
+  const files = await collectCdkBundle(path.dirname(modelPath), modelPath);
+  if (!files.length) throw new Error('输出目录中没有可导入的模型文件');
+  return {
+    modelPath,
+    root: path.dirname(modelPath),
+    files,
+    log: String(result.log || '').trim().slice(-1600),
+  };
+}
+
+async function findLatestModel(root) {
+  const files = await scanObjTree(root);
+  const ranked = [];
+  for (const file of files) {
+    const stat = await fsp.stat(file).catch(() => null);
+    if (stat?.isFile()) ranked.push({ file, mtime: stat.mtimeMs });
+  }
+  ranked.sort((a, b) => b.mtime - a.mtime);
+  return ranked[0]?.file || '';
 }
 
 function stopCdkWatch() {
@@ -538,7 +644,7 @@ function registerIpc() {
 
   ipcMain.handle('hangar:cdk-choose-exe', async () => {
     const result = await dialog.showOpenDialog(mainWindow, {
-      title: '选择 War Thunder CDK / Asset Viewer',
+      title: '选择资产提取工具',
       properties: ['openFile'],
       filters: [
         { name: 'Windows 程序', extensions: ['exe', 'bat', 'cmd'] },
@@ -552,7 +658,7 @@ function registerIpc() {
 
   ipcMain.handle('hangar:cdk-choose-output', async () => {
     const result = await dialog.showOpenDialog(mainWindow, {
-      title: '选择 CDK 的 OBJ 导出目录',
+      title: '选择资产提取输出目录',
       properties: ['openDirectory', 'createDirectory'],
     });
     if (result.canceled || !result.filePaths[0]) return { ok: false, canceled: true };
@@ -560,11 +666,39 @@ function registerIpc() {
     return { ok: true, settings };
   });
 
+  ipcMain.handle('hangar:extractor-choose-game', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: '选择 War Thunder 游戏目录',
+      properties: ['openDirectory'],
+    });
+    if (result.canceled || !result.filePaths[0]) return { ok: false, canceled: true };
+    const settings = await saveCdkSettings({ gameDir: result.filePaths[0] });
+    return { ok: true, settings };
+  });
+
+  ipcMain.handle('hangar:extractor-save-settings', async (_event, settings = {}) => {
+    try {
+      return { ok: true, settings: await saveCdkSettings(settings) };
+    } catch (error) {
+      return { ok: false, error: error.message || String(error) };
+    }
+  });
+
+  ipcMain.handle('hangar:extractor-run', async (_event, vehicle = '') => {
+    try {
+      const settings = await loadCdkSettings();
+      const result = await runExtractorCommand(settings, String(vehicle || '').trim());
+      return { ok: true, ...result };
+    } catch (error) {
+      return { ok: false, error: error.message || String(error) };
+    }
+  });
+
   ipcMain.handle('hangar:cdk-launch', async (_event, executable = '') => {
     try {
       const target = String(executable || (await loadCdkSettings()).executable || '');
       const stat = await fsp.stat(target).catch(() => null);
-      if (!stat?.isFile()) throw new Error('请先设置 CDK / Asset Viewer 程序路径');
+      if (!stat?.isFile()) throw new Error('请先选择资产提取工具');
       const child = spawn(target, [], {
         cwd: path.dirname(target),
         detached: true,
@@ -599,11 +733,11 @@ function registerIpc() {
     try {
       const target = path.resolve(String(objPath));
       const stat = await fsp.stat(target).catch(() => null);
-      if (!stat?.isFile() || !/\.obj$/i.test(target)) {
-        throw new Error('没有找到 CDK 导出的 OBJ');
+      if (!stat?.isFile() || !MODEL_FILE_RE.test(target)) {
+        throw new Error('没有找到可导入的 OBJ / GLB / GLTF');
       }
       const files = await collectCdkBundle(path.dirname(target), target);
-      if (!files.length) throw new Error('OBJ 目录中没有可导入文件');
+      if (!files.length) throw new Error('模型目录中没有可导入文件');
       return { ok: true, root: path.dirname(target), files };
     } catch (error) {
       return { ok: false, error: error.message || String(error) };

@@ -22,6 +22,10 @@ contextBridge.exposeInMainWorld('desktop', {
     getSettings: () => ipcRenderer.invoke('hangar:cdk-settings-get'),
     chooseExecutable: () => ipcRenderer.invoke('hangar:cdk-choose-exe'),
     chooseOutput: () => ipcRenderer.invoke('hangar:cdk-choose-output'),
+    chooseGame: () => ipcRenderer.invoke('hangar:extractor-choose-game'),
+    saveSettings: (settings) =>
+      ipcRenderer.invoke('hangar:extractor-save-settings', settings),
+    run: (vehicle) => ipcRenderer.invoke('hangar:extractor-run', vehicle),
     launch: (executable) => ipcRenderer.invoke('hangar:cdk-launch', executable),
     startWatch: (outputDir) => ipcRenderer.invoke('hangar:cdk-watch-start', outputDir),
     stopWatch: () => ipcRenderer.invoke('hangar:cdk-watch-stop'),

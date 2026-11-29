@@ -4200,11 +4200,38 @@ kbd {
 }
 .cdk-path-row {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr) auto;
+  grid-template-columns: 96px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 9px;
   padding: 8px 10px;
   background: #0f1312;
+}
+.cdk-row-note {
+  color: var(--muted-dark);
+  font-size: 8px;
+  white-space: nowrap;
+}
+.cdk-command-label {
+  display: block;
+  margin: 13px 0 6px;
+  color: var(--muted-dark);
+  font-size: 8px;
+}
+.cdk-command {
+  width: 100%;
+  min-height: 58px;
+  padding: 9px 10px;
+  resize: vertical;
+  color: var(--text-soft);
+  font-family: var(--font-mono, Consolas, monospace);
+  font-size: 9px;
+  line-height: 1.55;
+  border: 1px solid var(--line);
+  background: #0b0e0d;
+  outline: none;
+}
+.cdk-command:focus {
+  border-color: var(--line-warm);
 }
 .cdk-path-row > span {
   color: var(--muted-dark);

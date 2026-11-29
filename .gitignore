@@ -16,3 +16,5 @@ docs-preview-tmp.png
 Thumbs.db
 .DS_Store
 cdk-test/
+extract-test/
+test-extractor*.mjs
