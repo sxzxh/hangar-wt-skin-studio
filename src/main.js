@@ -41,7 +41,9 @@ import {
   exportScreenshot,
   exportTga,
   exportTexture,
+  listTankTemplates,
 } from './lib/exporters.js';
+import { parseTankTemplateFiles } from './lib/tank-templates.js';
 
 const SETTINGS_KEY = 'hangar.wt.studio.settings.v1';
 const HISTORY_LIMIT_BYTES = 150 * 1024 * 1024;
@@ -384,6 +386,11 @@ const IDS = {
   exportFilename: 'exportFilename',
   exportFormatLabel: 'exportFormatLabel',
   exportTextureMeta: 'exportTextureMeta',
+  tankTemplateRow: 'tankTemplateRow',
+  tankTemplateSelect: 'tankTemplateSelect',
+  tankTemplateNote: 'tankTemplateNote',
+  importTankTemplateBtn: 'importTankTemplateBtn',
+  tankTemplateInput: 'tankTemplateInput',
   exportUvLabel: 'exportUvLabel',
   exportProgress: 'exportProgress',
   exportProgressBar: 'exportProgressBar',
@@ -508,6 +515,8 @@ class WarpaintApp {
       historyBusy: false,
       textureView: 'skin',
       exportFormat: 'glb',
+      tankTemplateId: 'auto',
+      tankTemplateProfile: null,
       lastExportBase: '',
       assetCount: 0,
       importing: false,
@@ -1824,11 +1833,112 @@ class WarpaintApp {
                 ? 'TGA × N + BLK'
                 : 'PNG · 4096²';
       }
+      this.updateTankTemplateUI();
+    });
+    this.initTankTemplateSelect();
+    this.el.tankTemplateSelect?.addEventListener('change', () => {
+      const value = this.el.tankTemplateSelect.value;
+      if (value === 'custom' && !this.state.tankTemplateProfile) {
+        this.state.tankTemplateId = 'auto';
+        this.updateTankTemplateUI();
+        return;
+      }
+      this.state.tankTemplateId = value;
+      this.updateTankTemplateUI();
+    });
+    this.el.importTankTemplateBtn?.addEventListener('click', () => {
+      if (!this.state.exporting) this.el.tankTemplateInput?.click();
+    });
+    this.el.tankTemplateInput?.addEventListener('change', async () => {
+      const input = this.el.tankTemplateInput;
+      const files = [...(input.files || [])];
+      input.value = '';
+      if (!files.length) return;
+      try {
+        const profile = await parseTankTemplateFiles(files);
+        this.state.tankTemplateProfile = profile;
+        this.state.tankTemplateId = 'custom';
+        this.addCustomTankTemplateOption(profile);
+        this.updateTankTemplateUI();
+        this.toasts.success(
+          `已导入官方模板：${profile.folder} · ${profile.setCount} 个材质`,
+          4200,
+        );
+      } catch (error) {
+        console.error('[HANGAR] Tank template import failed:', error);
+        this.toasts.error(`模板导入失败：${error.message || error}`, 6000);
+      }
     });
     this.el.confirmExportBtn.addEventListener('click', () => this.confirmExport());
     this.el.exportFilename.addEventListener('input', () => {
       this.state.lastExportBase = this.el.exportFilename.value;
     });
+  }
+
+  resetTankTemplateSelection() {
+    this.state.tankTemplateId = 'auto';
+    this.state.tankTemplateProfile = null;
+    this.el.tankTemplateSelect
+      ?.querySelector('option[value="custom"]')
+      ?.remove();
+    if (this.el.tankTemplateSelect) this.el.tankTemplateSelect.value = 'auto';
+    this.updateTankTemplateUI();
+  }
+
+  initTankTemplateSelect() {
+    const select = this.el.tankTemplateSelect;
+    if (!select) return;
+    const options = [
+      '<option value="auto">自动匹配当前坦克</option>',
+      ...listTankTemplates().map(
+        (template) =>
+          `<option value="${template.id}">${template.label} · ${template.blkName}</option>`,
+      ),
+    ];
+    select.innerHTML = options.join('');
+    select.value = this.state.tankTemplateId || 'auto';
+  }
+
+  addCustomTankTemplateOption(profile) {
+    const select = this.el.tankTemplateSelect;
+    if (!select) return;
+    let option = select.querySelector('option[value="custom"]');
+    if (!option) {
+      option = document.createElement('option');
+      option.value = 'custom';
+      select.appendChild(option);
+    }
+    option.textContent = profile.label || '已导入的官方模板';
+  }
+
+  updateTankTemplateUI() {
+    const show = this.state.exportFormat === 'tankpack';
+    if (this.el.tankTemplateRow) this.el.tankTemplateRow.hidden = !show;
+    if (this.el.tankTemplateNote) this.el.tankTemplateNote.hidden = !show;
+    if (!show) return;
+    const select = this.el.tankTemplateSelect;
+    if (this.state.tankTemplateId !== 'custom') {
+      this.state.tankTemplateProfile = null;
+      select?.querySelector('option[value="custom"]')?.remove();
+    }
+    if (select) {
+      if (this.state.tankTemplateId === 'custom' && !this.state.tankTemplateProfile) {
+        this.state.tankTemplateId = 'auto';
+      }
+      select.value = this.state.tankTemplateId || 'auto';
+    }
+    if (!this.el.tankTemplateNote) return;
+    if (this.state.tankTemplateId === 'custom' && this.state.tankTemplateProfile) {
+      const profile = this.state.tankTemplateProfile;
+      this.el.tankTemplateNote.textContent = `已导入 ${profile.folder}/${profile.blkName} · ${profile.setCount} 个 set_tex · 共享迷彩 ${profile.shared?.name || '无'}`;
+      return;
+    }
+    const selected = listTankTemplates().find(
+      (template) => template.id === this.state.tankTemplateId,
+    );
+    this.el.tankTemplateNote.textContent = selected
+      ? `使用官方模板 ${selected.label} · ${selected.blkName}`
+      : '自动按当前坦克材质匹配；也可以在下方下拉中选择其他官方模板，或导入 UserSkins 里的 template_* 文件夹。';
   }
 
   bindDialogs() {
@@ -2032,6 +2142,7 @@ class WarpaintApp {
     this.el.exportFilename.value = this.suggestBaseName();
     this.state.lastExportBase = this.el.exportFilename.value;
     this.resetHistory();
+    this.resetTankTemplateSelection();
     this.markDirty(false);
     this.updateModelUI();
     this.updateTexturePreview();
@@ -2299,6 +2410,7 @@ class WarpaintApp {
     this.el.exportFilename.value = this.suggestBaseName();
     this.state.lastExportBase = this.el.exportFilename.value;
     this.resetHistory();
+    this.resetTankTemplateSelection();
     this.markDirty(false);
     this.updateTexMetaLayers();
     this.updateModelUI();
@@ -4415,6 +4527,7 @@ class WarpaintApp {
       (this.state.modelData.stats.utilization || 0) * 100,
     )}% · 4K`;
     this.updateExportCardSelection();
+    this.updateTankTemplateUI();
     this.el.exportFormatLabel.textContent =
       {
         glb: 'GLB',
@@ -4509,6 +4622,11 @@ class WarpaintApp {
             this.state.modelData?.stats?.primaryTextureName ||
             '',
           tankTextures: this.state.modelData?.stats?.tankTextures || [],
+          tankTemplateId: this.state.tankTemplateId || 'auto',
+          tankTemplateProfile:
+            this.state.tankTemplateId === 'custom'
+              ? this.state.tankTemplateProfile
+              : null,
         },
         onProgress: (percent, text) => {
           this.el.exportProgressBar.style.width = `${clamp(52 + percent * 0.48, 0, 100)}%`;

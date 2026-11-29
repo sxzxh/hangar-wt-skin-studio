@@ -6,6 +6,7 @@ program-body/
 *.log
 *.tmp
 *.hangar
+*.zip
 test-*.mjs
 debug-*.mjs
 verify-*.mjs

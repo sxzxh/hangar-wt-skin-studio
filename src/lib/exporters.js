@@ -157,6 +157,7 @@ const TANK_TEMPLATE_PROFILES = [
   {
     id: 'cn_al_khalid_1',
     match: /al_khalid/i,
+    label: '哈立德 I',
     folder: 'cn_al_khalid_1',
     blkName: 'cn_al_khalid_1.blk',
     shared: {
@@ -203,6 +204,7 @@ const TANK_TEMPLATE_PROFILES = [
   {
     id: 'cn_oplot_t',
     match: /oplot_t/i,
+    label: 'Oplot-T',
     folder: 'cn_oplot_t',
     blkName: 'cn_oplot_t.blk',
     sharedLast: true,
@@ -238,6 +240,7 @@ const TANK_TEMPLATE_PROFILES = [
   {
     id: 'cn_m1a2t',
     match: /m1a2t/i,
+    label: 'M1A2T',
     folder: 'cn_m1a2t',
     blkName: 'cn_m1a2t.blk',
     shared: {
@@ -302,6 +305,7 @@ const TANK_TEMPLATE_PROFILES = [
   {
     id: 'cn_ztz_99a',
     match: /ztz_99a/i,
+    label: 'ZTZ99A',
     folder: 'cn_ztz_99a',
     blkName: 'cn_ztz_99a.blk',
     shared: {
@@ -420,6 +424,24 @@ function findTankTemplateProfile(tankTextures) {
   return buildAutoTankTemplateProfile(tankTextures);
 }
 
+export function listTankTemplates() {
+  return TANK_TEMPLATE_PROFILES.map((profile) => ({
+    id: profile.id,
+    label: profile.label || profile.folder,
+    folder: profile.folder,
+    blkName: profile.blkName,
+  }));
+}
+
+export function resolveTankTemplateProfile(templateId, tankTextures) {
+  if (!templateId || templateId === 'auto') {
+    return findTankTemplateProfile(tankTextures);
+  }
+  return (
+    TANK_TEMPLATE_PROFILES.find((profile) => profile.id === templateId) || null
+  );
+}
+
 function buildSharedCamoTexture(profile) {
   const shared = profile.shared;
   const size = Math.max(16, shared.size || 512);
@@ -455,6 +477,8 @@ export async function exportTankSkinPack({
   layerStack,
   baseNameHint,
   tankTextures = [],
+  templateProfile = null,
+  templateId = 'auto',
   onProgress = () => {},
 }) {
   if (!tankTextures.length) {
@@ -463,7 +487,10 @@ export async function exportTankSkinPack({
   const atlas = layerStack?.compositeCanvas;
   if (!atlas) throw new Error('缺少合成贴图');
   const base = normalizeBase(baseNameHint);
-  let profile = findTankTemplateProfile(tankTextures);
+  let profile =
+    templateProfile ||
+    resolveTankTemplateProfile(templateId, tankTextures) ||
+    findTankTemplateProfile(tankTextures);
   const plan = new Map();
   if (profile) {
     for (const material of profile.materials) {
@@ -479,6 +506,7 @@ export async function exportTankSkinPack({
           return false;
         }
         const base = tankTextureBase(entry);
+        if (typeof material.match === 'function') return material.match(base);
         return material.match
           ? material.match.test(base)
           : base === material.source;
@@ -493,7 +521,12 @@ export async function exportTankSkinPack({
         });
       }
     }
-    if (!plan.size) profile = null;
+    if (!plan.size) {
+      if (profile?.custom || (templateId && templateId !== 'auto')) {
+        throw new Error('所选的官方模板与当前坦克的材质名不匹配');
+      }
+      profile = null;
+    }
   }
   if (!profile && !plan.size) {
     for (const entry of tankTextures) {
@@ -524,8 +557,12 @@ export async function exportTankSkinPack({
     ? `replace_tex{\n  from:t="${profile.shared.from}"\n  to:t="${profile.shared.name}.tga"\n}`
     : '';
   if (profile?.shared) {
-    const sharedCanvas = buildSharedCamoTexture(profile);
-    zip.file(`${folder}/${profile.shared.name}.tga`, canvasToTgaBlob(sharedCanvas));
+    if (profile.shared.bytes) {
+      zip.file(`${folder}/${profile.shared.name}.tga`, profile.shared.bytes);
+    } else {
+      const sharedCanvas = buildSharedCamoTexture(profile);
+      zip.file(`${folder}/${profile.shared.name}.tga`, canvasToTgaBlob(sharedCanvas));
+    }
     if (!profile.sharedLast) blkEntries.push(sharedEntry);
   }
   let index = 0;
@@ -844,6 +881,8 @@ export async function exportPaintBundle({
       layerStack,
       baseNameHint,
       tankTextures: skinInfo?.tankTextures || [],
+      templateProfile: skinInfo?.tankTemplateProfile || null,
+      templateId: skinInfo?.tankTemplateId || 'auto',
       onProgress,
     });
   }

@@ -1,4 +1,4 @@
-# HANGAR · 战雷涂装工坊 v1.0.0 正式版
+# HANGAR · 战雷涂装工坊 v1.1
 
 [![Build Windows Installer](https://github.com/sxzxh/hangar-wt-skin-studio/actions/workflows/build.yml/badge.svg)](https://github.com/sxzxh/hangar-wt-skin-studio/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/sxzxh/hangar-wt-skin-studio)](https://github.com/sxzxh/hangar-wt-skin-studio/releases/latest)
@@ -38,11 +38,11 @@
 
 **方式一：安装版（推荐）**
 
-双击 `release/HANGAR-WT-Skin-Studio-Setup-1.0.0.exe`，按向导安装。默认安装到当前用户目录，不需要管理员权限，会创建开始菜单和桌面快捷方式。
+双击 `release/HANGAR-WT-Skin-Studio-Setup-1.1.0.exe`，按向导安装。默认安装到当前用户目录，不需要管理员权限，会创建开始菜单和桌面快捷方式。
 
 **方式二：免安装程序本体**
 
-解压 `release/HANGAR-WT-Skin-Studio-1.0.0-Program.zip`，双击其中的 `HANGAR.exe`。不要只复制 exe，必须保留同目录的 `resources`、`locales` 和 DLL。
+解压 `release/HANGAR-WT-Skin-Studio-1.1.0-Program.zip`，双击其中的 `HANGAR.exe`。不要只复制 exe，必须保留同目录的 `resources`、`locales` 和 DLL。
 
 本程序未做商业代码签名，Windows SmartScreen 可能提示“未知发布者”，选择“更多信息 → 仍要运行”即可。
 
@@ -142,6 +142,7 @@ npm run desktop
 - 导出 PNG 或 **未压缩 32 位 TGA** 皮肤贴图；TGA 按战雷模板的图像方向写出，避免 UV 上下颠倒造成机体割裂。
 - 导出 **战雷飞机涂装包 ZIP**（需机体贴图模式）：内含 32 位 TGA、`.blk` 替换规则和说明，解压到 `UserSkins` 即可在机库选择。
 - 导出 **战雷坦克涂装包 ZIP**：ZTZ99A / M1A2T / 哈立德 I / Oplot-T 按官方 `UserSkins` 模板格式生成，文件名、TGA 尺寸、`replace_tex` 与 `set_tex` 规则与模板一致；其他坦克会自动识别 `_c_<迷彩>` 主材质并按同一规律生成模板。
+- 导出面板新增 **坦克模板** 子选项：可自动匹配、手动选择内置官方模板，或点 **导入官方范本…** 选择 `UserSkins/template_*` 文件夹；程序读取 `.blk` 的 `set_tex` / `replace_tex` 和 TGA 尺寸，共享迷彩 TGA 原样复制。
 - 模板规律：文件夹与 `.blk` 使用 `cn_<车体内部名>`；输出 TGA 名去掉源贴图的 `_c_<迷彩>` 后缀；只保留迷彩主材质，排除履带、玻璃、弹箱、炮管细节等非 `camo_skin_tex` 项；`replace_tex` 把原厂迷彩（如 `ussr_camo_green*`、`us_camo_olive*`）指向当前迷彩 TGA。
 - ZTZ99A 输出 `cn_ztz_99a/`：`cn_ztz_99a.blk`、`ussr_camo_green.tga`、`ztz_99a_body.tga`、`ztz_99a_gun.tga`、`ztz_99a_turret.tga`、`mg_qjc88.tga`、`ztz_99a_mg.tga`。
 - M1A2T 输出 `cn_m1a2t/`：`cn_m1a2t.blk`、`us_camo_modern_green.tga` 及模板中的 10 张主材质 TGA。

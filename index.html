@@ -660,7 +660,7 @@
           <span><kbd>E</kbd> 橡皮</span>
           <span><kbd>[</kbd><kbd>]</kbd> 大小</span>
           <span><kbd>Ctrl</kbd><kbd>Z</kbd> 撤销</span>
-          <span class="version-tag">v1.0.0</span>
+          <span class="version-tag">v1.1</span>
         </div>
       </footer>
     </div>
@@ -709,10 +709,21 @@
             </button>
             <button class="export-card" data-format="tankpack">
               <span class="export-icon" data-icon="archive"></span>
-              <span class="export-copy"><b>战雷坦克涂装包 ZIP</b><small>ZTZ99A / M1A2T / 哈立德 I / Oplot-T 按官方模板格式生成，解压到 UserSkins 即用</small></span>
+              <span class="export-copy"><b>战雷坦克涂装包 ZIP</b><small>内置 ZTZ99A / M1A2T / 哈立德 I / Oplot-T 模板，也可导入官方 template_* 范本</small></span>
               <span class="export-check" data-icon="check"></span>
             </button>
           </div>
+          <div class="field-row tank-template-row" id="tankTemplateRow" hidden>
+            <label for="tankTemplateSelect">坦克模板</label>
+            <div class="tank-template-controls">
+              <select class="select" id="tankTemplateSelect">
+                <option value="auto">自动匹配当前坦克</option>
+              </select>
+              <button class="chip-button" id="importTankTemplateBtn" type="button">导入官方范本…</button>
+            </div>
+            <input type="file" id="tankTemplateInput" webkitdirectory multiple hidden />
+          </div>
+          <p class="tiny-note tank-template-note" id="tankTemplateNote" hidden></p>
           <div class="field-row export-filename-row">
             <label for="exportFilename">文件名</label>
             <input class="text-input" id="exportFilename" value="t34_skin" spellcheck="false" />
@@ -780,7 +791,7 @@
           </div>
           <div class="help-foot">
             <span>兼容性：STL / OBJ+MTL / GLTF 2.0 / GLB 2.0</span>
-            <span>HANGAR WT SKIN STUDIO · v1.0.0</span>
+            <span>HANGAR WT SKIN STUDIO · v1.1</span>
           </div>
         </div>
         <div class="modal-foot">

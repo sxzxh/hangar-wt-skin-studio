@@ -4043,6 +4043,29 @@ kbd {
   border-color: var(--accent);
   background: var(--accent);
 }
+.tank-template-row {
+  align-items: flex-start;
+  padding-top: 3px;
+}
+.tank-template-controls {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.tank-template-controls .select {
+  flex: 1 1 170px;
+  min-width: 0;
+  max-width: 240px;
+}
+.tank-template-note {
+  margin: -3px 0 8px;
+  color: var(--muted-dark);
+  font-family: var(--font-ui);
+  font-size: 8.5px;
+  line-height: 1.5;
+}
 .export-filename-row {
   justify-content: flex-start;
   padding-top: 3px;
