@@ -1268,6 +1268,47 @@ class WarpaintApp {
           }
         },
       );
+      this._extractorAutoTimer = setTimeout(
+        () => this.autoEnsureExtractor(),
+        1800,
+      );
+    }
+  }
+
+  async autoEnsureExtractor() {
+    if (!window.desktop?.extractor || this.state.extractorInstalling) return;
+    const status = await window.desktop.extractor.status();
+    if (status?.installed) {
+      this.state.extractorInstalled = true;
+      return;
+    }
+    this.state.extractorInstalling = true;
+    this.updateCdkStatus('首次启动：正在自动下载内置 Dagor Asset Explorer…');
+    this.toasts.show('正在后台下载内置提取器，完成后即可直接使用', 'info', 5000);
+    try {
+      const result = await window.desktop.extractor.ensure();
+      if (!result?.ok) {
+        this.updateCdkStatus(
+          `内置提取器自动下载失败：${result?.error || '未知错误'}`,
+        );
+        this.toasts.error(
+          `内置提取器自动下载失败：${result?.error || '未知错误'}；可稍后手动重试`,
+          8000,
+        );
+        return;
+      }
+      this.state.extractorInstalled = true;
+      this.updateCdkStatus('内置 Dagor Asset Explorer 已自动安装');
+      this.toasts.success('内置提取器已自动安装', 4000);
+      if (this.el.extractorProgressText) {
+        this.el.extractorProgressText.textContent =
+          `内置提取器已安装 · ${formatBytes(result.size)}`;
+      }
+      await this.refreshExtractorStatus();
+    } catch (error) {
+      this.updateCdkStatus(`内置提取器自动下载失败：${error.message || error}`);
+    } finally {
+      this.state.extractorInstalling = false;
     }
   }
 

@@ -571,6 +571,18 @@ async function extractorStatus() {
   };
 }
 
+let extractorDownloadPromise = null;
+
+async function ensureExtractor() {
+  const status = await extractorStatus();
+  if (status.installed) return { ok: true, installed: true, ...status };
+  if (extractorDownloadPromise) return extractorDownloadPromise;
+  extractorDownloadPromise = downloadExtractor().finally(() => {
+    extractorDownloadPromise = null;
+  });
+  return extractorDownloadPromise;
+}
+
 async function downloadExtractor() {
   await fsp.mkdir(extractorDir(), { recursive: true });
   const target = extractorPath();
@@ -861,6 +873,10 @@ function registerIpc() {
 
   ipcMain.handle('hangar:extractor-status', async () => {
     return { ok: true, ...(await extractorStatus()) };
+  });
+
+  ipcMain.handle('hangar:extractor-ensure', async () => {
+    return ensureExtractor();
   });
 
   ipcMain.handle('hangar:extractor-download', async () => {

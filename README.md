@@ -161,7 +161,7 @@ npm run desktop
 - 关闭窗口时若有未保存修改，会弹出原生确认框，可选择“退出并丢弃修改”或“取消”。
 - ZIP 导入与文件夹导入共用同一条模型解析流程，支持 OBJ/MTL/贴图、GLTF + BIN、STL。
 - **从官方范本提取载具**（桌面版）：在“文件”选项卡打开提取面板，先选择 `UserSkins/template_*` 文件夹，程序从 `.blk` 推导载具 ID。
-- 提取器直接内置 **Dagor Asset Explorer**：首次点击“安装并启动提取器”会从官方 GitHub Release 下载约 39 MB，保存到用户数据目录的 `tools/DagorAssetExplorer.exe`，之后可离线启动，不需要手动选择工具路径。
+- 提取器直接内置 **Dagor Asset Explorer**：首次启动会在后台自动从官方 GitHub Release 下载约 39 MB，保存到用户数据目录的 `tools/DagorAssetExplorer.exe`，之后可离线启动，不需要手动选择工具路径或点击安装。
 - 在 Dagor Asset Explorer 中打开战雷游戏目录，搜索/加载包含该载具的 GRP，并导出 OBJ；HANGAR 监听输出目录后会自动导入 OBJ / GLB / GLTF 和同目录贴图。
 - 没有 `set_tex`、只有 `replace_tex` 的官方范本也能识别载具，材质输出会从模板目录的 TGA 文件名推导。
 - 内置提取器下载只校验文件大小；官方 Release 更新后如大小变化，需要同步更新程序内的校验值。

@@ -20,7 +20,7 @@
 - 模型导入完成后新增“添加官方范本？”选项卡。
 - 载具包扩展到直升机、舰船和完整模型飞机。
 - 新增 **从官方范本提取载具**：选择 `template_*` 文件夹确定载具 ID，再启动内置 Dagor Asset Explorer，监听输出目录并自动导入 OBJ / GLB / GLTF。
-- 首次安装内置提取器时从官方 GitHub Release 下载约 39 MB，保存到 `%APPDATA%\warpaint-studio\tools`，之后可离线使用。
+- 首次启动会在后台自动从官方 GitHub Release 下载约 39 MB 内置提取器，保存到 `%APPDATA%\warpaint-studio\tools`，之后可离线使用；失败时可在面板手动重试。
 - 支持只有 `replace_tex`、没有 `set_tex` 的官方范本，并从 TGA 文件名推导材质；工具日志自动兼容 UTF-8 / GBK。
 - 版本号升级为 1.3.0，界面显示 v1.3.0。
 

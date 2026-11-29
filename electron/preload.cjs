@@ -38,6 +38,7 @@ contextBridge.exposeInMainWorld('desktop', {
   },
   extractor: {
     status: () => ipcRenderer.invoke('hangar:extractor-status'),
+    ensure: () => ipcRenderer.invoke('hangar:extractor-ensure'),
     install: () => ipcRenderer.invoke('hangar:extractor-download'),
     launch: () => ipcRenderer.invoke('hangar:extractor-launch'),
     onProgress: (callback) => {
