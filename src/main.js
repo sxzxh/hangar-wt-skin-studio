@@ -398,6 +398,21 @@ const IDS = {
   templatePromptAdd: 'templatePromptAdd',
   templatePromptAuto: 'templatePromptAuto',
   templatePromptInput: 'templatePromptInput',
+  cdkExtractBtn: 'cdkExtractBtn',
+  emptyCdkExtractBtn: 'emptyCdkExtractBtn',
+  cdkDialog: 'cdkDialog',
+  cdkExePath: 'cdkExePath',
+  cdkOutputPath: 'cdkOutputPath',
+  cdkTemplatePath: 'cdkTemplatePath',
+  cdkChooseExe: 'cdkChooseExe',
+  cdkChooseOutput: 'cdkChooseOutput',
+  cdkChooseTemplate: 'cdkChooseTemplate',
+  cdkLaunchBtn: 'cdkLaunchBtn',
+  cdkWatchBtn: 'cdkWatchBtn',
+  cdkManualImportBtn: 'cdkManualImportBtn',
+  cdkStatusText: 'cdkStatusText',
+  cdkTemplateInput: 'cdkTemplateInput',
+  cdkManualInput: 'cdkManualInput',
   exportUvLabel: 'exportUvLabel',
   exportProgress: 'exportProgress',
   exportProgressBar: 'exportProgressBar',
@@ -524,6 +539,8 @@ class WarpaintApp {
       exportFormat: 'glb',
       tankTemplateId: 'auto',
       tankTemplateProfile: null,
+      cdkSettings: { executable: '', outputDir: '' },
+      cdkWatching: false,
       lastExportBase: '',
       assetCount: 0,
       importing: false,
@@ -892,7 +909,176 @@ class WarpaintApp {
     this.el.modelFileInput.click();
   }
 
+  async openCdkDialog() {
+    if (!window.desktop?.cdk) {
+      this.toasts.error('CDK 接入仅在桌面版可用');
+      return;
+    }
+    const result = await window.desktop.cdk.getSettings();
+    if (result?.ok) this.state.cdkSettings = result.settings;
+    if (this.state.tankTemplateProfile && this.el.cdkTemplatePath) {
+      this.el.cdkTemplatePath.textContent =
+        this.state.tankTemplateProfile.folder || '已添加';
+    }
+    this.updateCdkUI();
+    openDialog(this.el.cdkDialog);
+  }
+
+  updateCdkUI() {
+    const settings = this.state.cdkSettings || {};
+    if (this.el.cdkExePath) {
+      this.el.cdkExePath.textContent = settings.executable || '未设置';
+      this.el.cdkExePath.title = settings.executable || '';
+    }
+    if (this.el.cdkOutputPath) {
+      this.el.cdkOutputPath.textContent = settings.outputDir || '未设置';
+      this.el.cdkOutputPath.title = settings.outputDir || '';
+    }
+    if (this.el.cdkTemplatePath && !this.state.tankTemplateProfile) {
+      this.el.cdkTemplatePath.textContent = '未添加';
+    }
+    if (this.el.cdkWatchBtn) {
+      const label = this.el.cdkWatchBtn.querySelector('span:last-child');
+      if (label) label.textContent = this.state.cdkWatching ? '停止监听' : '开始监听';
+    }
+  }
+
+  updateCdkStatus(text) {
+    if (this.el.cdkStatusText) this.el.cdkStatusText.textContent = text;
+  }
+
+  async chooseCdkExecutable() {
+    const result = await window.desktop?.cdk?.chooseExecutable();
+    if (!result?.ok || result.canceled) return;
+    this.state.cdkSettings = result.settings;
+    this.updateCdkUI();
+    this.updateCdkStatus('已设置 CDK 程序路径');
+  }
+
+  async chooseCdkOutput() {
+    const result = await window.desktop?.cdk?.chooseOutput();
+    if (!result?.ok || result.canceled) return;
+    this.state.cdkSettings = result.settings;
+    this.updateCdkUI();
+    this.updateCdkStatus('已设置 OBJ 导出目录');
+  }
+
+  async launchCdk() {
+    if (!this.state.cdkSettings?.executable) {
+      this.toasts.error('请先选择 CDK / Asset Viewer 程序');
+      return;
+    }
+    const result = await window.desktop?.cdk?.launch(
+      this.state.cdkSettings.executable,
+    );
+    if (!result?.ok) {
+      this.toasts.error(`CDK 启动失败：${result?.error || '未知错误'}`);
+      return;
+    }
+    this.toasts.success('CDK 已启动，请在 GUI 中选择载具并导出 OBJ', 5000);
+    this.updateCdkStatus('CDK 已启动；导出 OBJ 后会自动导入。');
+  }
+
+  async toggleCdkWatch() {
+    if (!window.desktop?.cdk) return;
+    if (this.state.cdkWatching) {
+      await window.desktop.cdk.stopWatch();
+      this.state.cdkWatching = false;
+      this.updateCdkUI();
+      this.updateCdkStatus('已停止监听导出目录');
+      return;
+    }
+    if (!this.state.cdkSettings?.outputDir) {
+      this.toasts.error('请先选择 OBJ 导出目录');
+      return;
+    }
+    const result = await window.desktop.cdk.startWatch(
+      this.state.cdkSettings.outputDir,
+    );
+    if (!result?.ok) {
+      this.toasts.error(`监听失败：${result?.error || '未知错误'}`);
+      return;
+    }
+    this.state.cdkWatching = true;
+    this.updateCdkUI();
+    this.updateCdkStatus(
+      `正在监听 ${this.state.cdkSettings.outputDir}，发现新 OBJ 后自动导入。`,
+    );
+  }
+
+  async importCdkObject(objPath) {
+    if (this.state.busy || this.state.importing) {
+      this.toasts.show('当前正在导入模型，CDK 导出稍后重试', 'info', 3000);
+      return;
+    }
+    this.updateCdkStatus(`发现 OBJ：${objPath}`);
+    const result = await window.desktop?.cdk?.readBundle(objPath);
+    if (!result?.ok) {
+      this.toasts.error(`CDK OBJ 读取失败：${result?.error || '未知错误'}`);
+      return;
+    }
+    const files = result.files.map(
+      (file) =>
+        new File([file.data], file.name, {
+          type: /\.obj$/i.test(file.name)
+            ? 'text/plain'
+            : /\.mtl$/i.test(file.name)
+              ? 'text/plain'
+              : 'application/octet-stream',
+        }),
+    );
+    this.state.cdkWatching = false;
+    await window.desktop?.cdk?.stopWatch();
+    this.updateCdkUI();
+    closeDialog(this.el.cdkDialog);
+    await this.handleModelImport(files);
+  }
+
+  bindCdkControls() {
+    this.el.cdkExtractBtn?.addEventListener('click', () => this.openCdkDialog());
+    this.el.emptyCdkExtractBtn?.addEventListener('click', () => this.openCdkDialog());
+    this.el.cdkChooseExe?.addEventListener('click', () => this.chooseCdkExecutable());
+    this.el.cdkChooseOutput?.addEventListener('click', () => this.chooseCdkOutput());
+    this.el.cdkChooseTemplate?.addEventListener('click', () => {
+      this.el.cdkTemplateInput?.click();
+    });
+    this.el.cdkLaunchBtn?.addEventListener('click', () => this.launchCdk());
+    this.el.cdkWatchBtn?.addEventListener('click', () => this.toggleCdkWatch());
+    this.el.cdkManualImportBtn?.addEventListener('click', () => {
+      this.el.cdkManualInput?.click();
+    });
+    this.el.cdkTemplateInput?.addEventListener('change', async () => {
+      const input = this.el.cdkTemplateInput;
+      const files = [...(input.files || [])];
+      input.value = '';
+      if (!files.length) return;
+      const imported = await this.importTankTemplateFiles(files);
+      if (imported) {
+        const profile = this.state.tankTemplateProfile;
+        this._cdkPendingTemplate = profile ? { profile } : null;
+        if (this.el.cdkTemplatePath) {
+          this.el.cdkTemplatePath.textContent = profile?.folder || '已添加';
+        }
+        this.updateCdkStatus(`官方范本已应用：${profile?.folder || ''}`);
+      }
+    });
+    this.el.cdkManualInput?.addEventListener('change', async () => {
+      const input = this.el.cdkManualInput;
+      const files = [...(input.files || [])];
+      input.value = '';
+      if (!files.length) return;
+      closeDialog(this.el.cdkDialog);
+      await this.handleModelImport(files);
+    });
+    if (window.desktop?.cdk) {
+      this._cdkUnsubscribe = window.desktop.cdk.onObjDetected((objPath) => {
+        this.importCdkObject(objPath);
+      });
+    }
+  }
+
   bindFileControls() {
+    this.bindCdkControls();
     this.el.saveProjectBtn?.addEventListener('click', () => this.saveProject());
     this.el.openProjectBtn?.addEventListener('click', () => {
       if (!this.state.busy) this.el.projectFileInput?.click();
@@ -1904,6 +2090,9 @@ class WarpaintApp {
   offerTankTemplateAfterImport(model) {
     const stats = model?.stats || {};
     if (!stats.tankTextures?.length || stats.bodyOnly) return;
+    if (this.state.tankTemplateId === 'custom' && this.state.tankTemplateProfile) {
+      return;
+    }
     if (!this.el.templatePromptDialog) return;
     const vehicle =
       model.name ||
@@ -2071,7 +2260,15 @@ class WarpaintApp {
           );
         },
       });
+      const preservedCdkTemplate = this._cdkPendingTemplate;
       this.applyModel(model);
+      if (preservedCdkTemplate?.profile) {
+        this.state.tankTemplateId = 'custom';
+        this.state.tankTemplateProfile = preservedCdkTemplate.profile;
+        this.addCustomTankTemplateOption(preservedCdkTemplate.profile);
+        this.updateTankTemplateUI();
+      }
+      this._cdkPendingTemplate = null;
       this.setLoading(100, 'READY', '模型已进入涂装工作区');
       await wait(240);
       this.hideLoader();

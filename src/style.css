@@ -4189,6 +4189,44 @@ kbd {
     grid-template-columns: 1fr;
   }
 }
+.cdk-modal .modal-frame {
+  width: min(680px, calc(100vw - 40px));
+}
+.cdk-path-list {
+  display: grid;
+  gap: 1px;
+  border: 1px solid var(--line);
+  background: var(--line);
+}
+.cdk-path-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  background: #0f1312;
+}
+.cdk-path-row > span {
+  color: var(--muted-dark);
+  font-size: 8.5px;
+}
+.cdk-path-row code {
+  overflow: hidden;
+  color: var(--text-soft);
+  font-family: var(--font-ui);
+  font-size: 8.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cdk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 13px;
+}
+.cdk-actions .btn {
+  min-width: 0;
+}
 .modal-progress {
   display: flex;
   align-items: center;

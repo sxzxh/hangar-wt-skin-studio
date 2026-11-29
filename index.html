@@ -1,10 +1,10 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0c0e0e" />
-    <meta name="description" content="HANGAR 战雷涂装工坊 — STL / OBJ / GLTF 模型 UV 展开与 3D 贴图绘制工作台" />
+    <meta name="description" content="HANGAR · 战雷涂装工坊 — STL / OBJ / GLTF 模型 UV 展开与 3D 贴图绘制工作台" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss: data: blob:; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
@@ -28,109 +28,109 @@
           </div>
           <div class="brand-type">
             <div class="brand-line"><b>HANGAR</b><span>WT SKIN STUDIO</span></div>
-            <div class="brand-cn">战雷涂装工坊 <i></i> 3D PAINT LAB</div>
+            <div class="brand-cn">鎴橀浄娑傝宸ュ潑 <i></i> 3D PAINT LAB</div>
           </div>
         </div>
 
         <div class="top-project">
-          <span class="eyebrow">ACTIVE MODEL / 当前项目</span>
+          <span class="eyebrow">ACTIVE MODEL / 褰撳墠椤圭洰</span>
           <div class="project-line">
-            <button class="project-name-btn" id="projectNameBtn" title="点击重命名项目">
-              <span id="projectName">未命名涂装</span>
+            <button class="project-name-btn" id="projectNameBtn" title="鐐瑰嚮閲嶅懡鍚嶉」鐩?>
+              <span id="projectName">鏈懡鍚嶆秱瑁?/span>
               <span class="project-edit" data-icon="pencil"></span>
             </button>
-            <span class="save-state is-idle" id="saveState"><i></i>本地工作区</span>
+            <span class="save-state is-idle" id="saveState"><i></i>鏈湴宸ヤ綔鍖?/span>
           </div>
         </div>
 
         <div class="top-actions">
           <div class="undo-group">
-            <button class="icon-btn" id="undoBtn" title="撤销 (Ctrl+Z)" disabled data-icon="undo2"></button>
-            <button class="icon-btn" id="redoBtn" title="重做 (Ctrl+Shift+Z)" disabled data-icon="redo2"></button>
+            <button class="icon-btn" id="undoBtn" title="鎾ら攢 (Ctrl+Z)" disabled data-icon="undo2"></button>
+            <button class="icon-btn" id="redoBtn" title="閲嶅仛 (Ctrl+Shift+Z)" disabled data-icon="redo2"></button>
           </div>
           <span class="top-divider"></span>
-          <button class="icon-btn top-only" id="headerTextureBtn" title="查看贴图与 UV" data-icon="scan"></button>
-          <button class="btn btn-quiet" id="headerImportBtn" title="导入 STL / OBJ / GLTF 模型">
-            <span data-icon="upload"></span><span>导入模型</span>
+          <button class="icon-btn top-only" id="headerTextureBtn" title="鏌ョ湅璐村浘涓?UV" data-icon="scan"></button>
+          <button class="btn btn-quiet" id="headerImportBtn" title="瀵煎叆 STL / OBJ / GLTF 妯″瀷">
+            <span data-icon="upload"></span><span>瀵煎叆妯″瀷</span>
           </button>
-          <button class="btn btn-primary" id="exportBtn" title="导出涂装 (Ctrl+E)">
-            <span data-icon="download"></span><span>导出涂装</span><span class="btn-caret" data-icon="chevronDown"></span>
+          <button class="btn btn-primary" id="exportBtn" title="瀵煎嚭娑傝 (Ctrl+E)">
+            <span data-icon="download"></span><span>瀵煎嚭娑傝</span><span class="btn-caret" data-icon="chevronDown"></span>
           </button>
         </div>
       </header>
 
       <div class="workbench">
-        <nav class="rail" aria-label="工具">
+        <nav class="rail" aria-label="宸ュ叿">
           <div class="rail-label">PAINT</div>
           <div class="rail-group" id="toolRail">
-            <button class="rail-tool is-active" data-tool="brush" title="画笔 (B)">
-              <span data-icon="brush"></span><span class="rail-key">B</span><small>画笔</small>
+            <button class="rail-tool is-active" data-tool="brush" title="鐢荤瑪 (B)">
+              <span data-icon="brush"></span><span class="rail-key">B</span><small>鐢荤瑪</small>
             </button>
-            <button class="rail-tool" data-tool="eraser" title="橡皮 (E)">
-              <span data-icon="eraser"></span><span class="rail-key">E</span><small>橡皮</small>
+            <button class="rail-tool" data-tool="eraser" title="姗＄毊 (E)">
+              <span data-icon="eraser"></span><span class="rail-key">E</span><small>姗＄毊</small>
             </button>
-            <button class="rail-tool" data-tool="fill" title="油漆桶 (G)">
-              <span data-icon="paintBucket"></span><span class="rail-key">G</span><small>填充</small>
+            <button class="rail-tool" data-tool="fill" title="娌规紗妗?(G)">
+              <span data-icon="paintBucket"></span><span class="rail-key">G</span><small>濉厖</small>
             </button>
-            <button class="rail-tool" data-tool="picker" title="吸管 (I)">
-              <span data-icon="pipette"></span><span class="rail-key">I</span><small>吸管</small>
+            <button class="rail-tool" data-tool="picker" title="鍚哥 (I)">
+              <span data-icon="pipette"></span><span class="rail-key">I</span><small>鍚哥</small>
             </button>
-            <button class="rail-tool" data-tool="stamp" title="图片图章 (T)">
-              <span data-icon="stamp"></span><span class="rail-key">T</span><small>图章</small>
+            <button class="rail-tool" data-tool="stamp" title="鍥剧墖鍥剧珷 (T)">
+              <span data-icon="stamp"></span><span class="rail-key">T</span><small>鍥剧珷</small>
             </button>
           </div>
           <div class="rail-sep"></div>
           <div class="rail-label">VIEW</div>
           <div class="rail-group">
-            <button class="rail-tool rail-tool-view" data-tool="view" title="观察模式 (V / 按住空格)">
-              <span data-icon="hand"></span><span class="rail-key">V</span><small>观察</small>
+            <button class="rail-tool rail-tool-view" data-tool="view" title="瑙傚療妯″紡 (V / 鎸変綇绌烘牸)">
+              <span data-icon="hand"></span><span class="rail-key">V</span><small>瑙傚療</small>
             </button>
-            <button class="rail-tool" id="fitViewTool" title="聚焦模型 (F)">
-              <span data-icon="focus"></span><span class="rail-key">F</span><small>居中</small>
+            <button class="rail-tool" id="fitViewTool" title="鑱氱劍妯″瀷 (F)">
+              <span data-icon="focus"></span><span class="rail-key">F</span><small>灞呬腑</small>
             </button>
           </div>
           <div class="rail-spacer"></div>
           <div class="rail-label">LIBRARY</div>
           <div class="rail-group rail-panel-group">
-            <button class="rail-tool" data-panel="assets" title="图片素材">
-              <span data-icon="images"></span><small>素材</small>
+            <button class="rail-tool" data-panel="assets" title="鍥剧墖绱犳潗">
+              <span data-icon="images"></span><small>绱犳潗</small>
             </button>
-            <button class="rail-tool is-panel-active" data-panel="layers" title="图层">
-              <span data-icon="layers"></span><small>图层</small>
+            <button class="rail-tool is-panel-active" data-panel="layers" title="鍥惧眰">
+              <span data-icon="layers"></span><small>鍥惧眰</small>
             </button>
-            <button class="rail-tool" data-panel="model" title="模型信息">
-              <span data-icon="box"></span><small>模型</small>
+            <button class="rail-tool" data-panel="model" title="妯″瀷淇℃伅">
+              <span data-icon="box"></span><small>妯″瀷</small>
             </button>
-            <button class="rail-tool" data-panel="parts" title="部件选择">
-              <span data-icon="layers2"></span><small>部件</small>
+            <button class="rail-tool" data-panel="parts" title="閮ㄤ欢閫夋嫨">
+              <span data-icon="layers2"></span><small>閮ㄤ欢</small>
             </button>
-            <button class="rail-tool" data-panel="files" title="文件与保存">
-              <span data-icon="save"></span><small>文件</small>
+            <button class="rail-tool" data-panel="files" title="鏂囦欢涓庝繚瀛?>
+              <span data-icon="save"></span><small>鏂囦欢</small>
             </button>
           </div>
           <div class="rail-spacer"></div>
-          <button class="rail-tool rail-help" id="helpBtn" title="帮助与快捷键">
-            <span data-icon="circleHelp"></span><small>帮助</small>
+          <button class="rail-tool rail-help" id="helpBtn" title="甯姪涓庡揩鎹烽敭">
+            <span data-icon="circleHelp"></span><small>甯姪</small>
           </button>
         </nav>
 
-        <aside class="left-panel" aria-label="工作面板">
+        <aside class="left-panel" aria-label="宸ヤ綔闈㈡澘">
           <div class="panel-title">
             <div>
               <span class="eyebrow" id="panelKicker">LAYER STACK</span>
-              <h2 id="panelTitle">图层</h2>
+              <h2 id="panelTitle">鍥惧眰</h2>
             </div>
             <span class="panel-count" id="panelCount">2</span>
           </div>
 
           <div class="panel-pane is-active" id="pane-layers">
             <div class="mini-toolbar">
-              <span class="mini-toolbar-label">涂装图层</span>
+              <span class="mini-toolbar-label">娑傝鍥惧眰</span>
               <div class="mini-toolbar-actions">
-                <button class="icon-btn icon-btn-sm" id="addLayerBtn" title="新建图层" data-icon="plus"></button>
-                <button class="icon-btn icon-btn-sm" id="duplicateLayerBtn" title="复制当前图层" data-icon="copy"></button>
-                <button class="icon-btn icon-btn-sm" id="mergeLayerBtn" title="向下合并" data-icon="merge"></button>
-                <button class="icon-btn icon-btn-sm danger-hover" id="deleteLayerBtn" title="删除当前图层" data-icon="trash2"></button>
+                <button class="icon-btn icon-btn-sm" id="addLayerBtn" title="鏂板缓鍥惧眰" data-icon="plus"></button>
+                <button class="icon-btn icon-btn-sm" id="duplicateLayerBtn" title="澶嶅埗褰撳墠鍥惧眰" data-icon="copy"></button>
+                <button class="icon-btn icon-btn-sm" id="mergeLayerBtn" title="鍚戜笅鍚堝苟" data-icon="merge"></button>
+                <button class="icon-btn icon-btn-sm danger-hover" id="deleteLayerBtn" title="鍒犻櫎褰撳墠鍥惧眰" data-icon="trash2"></button>
               </div>
             </div>
 
@@ -138,29 +138,29 @@
 
             <div class="layer-settings" id="layerSettings">
               <div class="field-row">
-                <label for="layerBlend">混合模式</label>
+                <label for="layerBlend">娣峰悎妯″紡</label>
                 <select class="select" id="layerBlend">
-                  <option value="source-over">正常 Normal</option>
-                  <option value="multiply">正片叠底 Multiply</option>
-                  <option value="screen">滤色 Screen</option>
-                  <option value="overlay">叠加 Overlay</option>
-                  <option value="soft-light">柔光 Soft Light</option>
+                  <option value="source-over">姝ｅ父 Normal</option>
+                  <option value="multiply">姝ｇ墖鍙犲簳 Multiply</option>
+                  <option value="screen">婊よ壊 Screen</option>
+                  <option value="overlay">鍙犲姞 Overlay</option>
+                  <option value="soft-light">鏌斿厜 Soft Light</option>
                 </select>
               </div>
               <div class="slider-field compact">
-                <div class="slider-label"><label for="layerOpacity">图层不透明度</label><output id="layerOpacityOut">100%</output></div>
+                <div class="slider-label"><label for="layerOpacity">鍥惧眰涓嶉€忔槑搴?/label><output id="layerOpacityOut">100%</output></div>
                 <input type="range" id="layerOpacity" min="0" max="100" value="100" />
               </div>
               <div class="layer-quick-actions">
-                <button class="text-action" id="layerLockBtn"><span data-icon="lockOpen"></span><span>未锁定</span></button>
-                <button class="text-action" id="layerVisibleBtn"><span data-icon="eye"></span><span>可见</span></button>
-                <button class="text-action" id="layerRenameBtn"><span data-icon="pencil"></span><span>重命名</span></button>
+                <button class="text-action" id="layerLockBtn"><span data-icon="lockOpen"></span><span>鏈攣瀹?/span></button>
+                <button class="text-action" id="layerVisibleBtn"><span data-icon="eye"></span><span>鍙</span></button>
+                <button class="text-action" id="layerRenameBtn"><span data-icon="pencil"></span><span>閲嶅懡鍚?/span></button>
               </div>
             </div>
 
             <div class="panel-note">
               <span class="note-mark" data-icon="info"></span>
-              <p>笔触只作用于当前图层。双击图层名可快速重命名，锁定的图层不会被绘制。</p>
+              <p>绗旇Е鍙綔鐢ㄤ簬褰撳墠鍥惧眰銆傚弻鍑诲浘灞傚悕鍙揩閫熼噸鍛藉悕锛岄攣瀹氱殑鍥惧眰涓嶄細琚粯鍒躲€?/p>
             </div>
           </div>
 
@@ -168,23 +168,23 @@
             <div class="asset-intro">
               <div class="asset-intro-graphic"><span data-icon="stamp"></span></div>
               <div>
-                <b>贴花素材库</b>
-                <p>选择图片后移动鼠标对位：笔触刻蚀模式先单击确定位置，再按住左键涂抹；单击投影模式单击生成完整贴花。支持透明 PNG、JPG 与 WebP。</p>
+                <b>璐磋姳绱犳潗搴?/b>
+                <p>閫夋嫨鍥剧墖鍚庣Щ鍔ㄩ紶鏍囧浣嶏細绗旇Е鍒昏殌妯″紡鍏堝崟鍑荤‘瀹氫綅缃紝鍐嶆寜浣忓乏閿秱鎶癸紱鍗曞嚮鎶曞奖妯″紡鍗曞嚮鐢熸垚瀹屾暣璐磋姳銆傛敮鎸侀€忔槑 PNG銆丣PG 涓?WebP銆?/p>
               </div>
             </div>
             <div class="section-line">
-              <span>素材库 <i id="assetCount">0</i></span>
-              <button class="text-action accent" id="importAssetBtn"><span data-icon="imagePlus"></span>导入图片</button>
+              <span>绱犳潗搴?<i id="assetCount">0</i></span>
+              <button class="text-action accent" id="importAssetBtn"><span data-icon="imagePlus"></span>瀵煎叆鍥剧墖</button>
             </div>
             <div class="asset-grid" id="assetGrid"></div>
             <button class="asset-add-tile" id="assetAddTile">
               <span class="asset-add-icon" data-icon="plus"></span>
-              <b>添加图片素材</b>
+              <b>娣诲姞鍥剧墖绱犳潗</b>
               <small>PNG / JPG / WEBP / SVG</small>
             </button>
             <div class="panel-note">
               <span class="note-mark" data-icon="info"></span>
-              <p>点击图片进入投影贴花模式：移动鼠标对位，单击把图案沿当前视角投影到模型表面；Ctrl+右键旋转，Shift+右键缩放。纹理保持原图像素，调整大小不会重采样。导入的图片会保存在本地贴花库，关闭软件后仍保留。</p>
+              <p>鐐瑰嚮鍥剧墖杩涘叆鎶曞奖璐磋姳妯″紡锛氱Щ鍔ㄩ紶鏍囧浣嶏紝鍗曞嚮鎶婂浘妗堟部褰撳墠瑙嗚鎶曞奖鍒版ā鍨嬭〃闈紱Ctrl+鍙抽敭鏃嬭浆锛孲hift+鍙抽敭缂╂斁銆傜汗鐞嗕繚鎸佸師鍥惧儚绱狅紝璋冩暣澶у皬涓嶄細閲嶉噰鏍枫€傚鍏ョ殑鍥剧墖浼氫繚瀛樺湪鏈湴璐磋姳搴擄紝鍏抽棴杞欢鍚庝粛淇濈暀銆?/p>
             </div>
           </div>
 
@@ -193,57 +193,57 @@
               <div class="model-card-top">
                 <span class="format-badge" id="modelFormatBadge">STL</span>
                 <div>
-                  <b id="modelCardName">尚未导入模型</b>
-                  <small id="modelCardMeta">尚未导入模型</small>
+                  <b id="modelCardName">灏氭湭瀵煎叆妯″瀷</b>
+                  <small id="modelCardMeta">灏氭湭瀵煎叆妯″瀷</small>
                 </div>
               </div>
               <div class="model-stats">
-                <div><span>三角面</span><b id="statTris">—</b></div>
-                <div><span>顶点</span><b id="statVerts">—</b></div>
-                <div><span>UV</span><b id="statCharts">—</b></div>
-                <div><span>材质</span><b id="statMats">—</b></div>
+                <div><span>涓夎闈?/span><b id="statTris">鈥?/b></div>
+                <div><span>椤剁偣</span><b id="statVerts">鈥?/b></div>
+                <div><span>UV</span><b id="statCharts">鈥?/b></div>
+                <div><span>鏉愯川</span><b id="statMats">鈥?/b></div>
               </div>
               <button class="btn btn-wide btn-outline" id="importModelBtn">
-                <span data-icon="folderOpen"></span><span>导入 STL / OBJ / GLTF 模型</span>
+                <span data-icon="folderOpen"></span><span>瀵煎叆 STL / OBJ / GLTF 妯″瀷</span>
               </button>
-              <p class="tiny-note">OBJ 可连同 MTL 与贴图、GLTF 可连同 BIN 与贴图一起多选或拖入。</p>
+              <p class="tiny-note">OBJ 鍙繛鍚?MTL 涓庤创鍥俱€丟LTF 鍙繛鍚?BIN 涓庤创鍥句竴璧峰閫夋垨鎷栧叆銆?/p>
             </div>
 
-            <div class="section-line"><span>姿态校正</span><span class="section-en">ORIENTATION</span></div>
+            <div class="section-line"><span>濮挎€佹牎姝?/span><span class="section-en">ORIENTATION</span></div>
             <div class="orientation-grid">
-              <button class="axis-button" data-rotate="x"><b>X</b><span>+90°</span></button>
-              <button class="axis-button" data-rotate="y"><b>Y</b><span>+90°</span></button>
-              <button class="axis-button" data-rotate="z"><b>Z</b><span>+90°</span></button>
-              <button class="axis-button" id="resetOrientation"><b>↺</b><span>复原</span></button>
+              <button class="axis-button" data-rotate="x"><b>X</b><span>+90掳</span></button>
+              <button class="axis-button" data-rotate="y"><b>Y</b><span>+90掳</span></button>
+              <button class="axis-button" data-rotate="z"><b>Z</b><span>+90掳</span></button>
+              <button class="axis-button" id="resetOrientation"><b>鈫?/b><span>澶嶅師</span></button>
             </div>
-            <p class="tiny-note">用于修正 STL / OBJ 的 Z-up、X-up 朝向。调整姿态不会改变 UV 与贴图。</p>
+            <p class="tiny-note">鐢ㄤ簬淇 STL / OBJ 鐨?Z-up銆乆-up 鏈濆悜銆傝皟鏁村Э鎬佷笉浼氭敼鍙?UV 涓庤创鍥俱€?/p>
 
-            <div class="section-line"><span>显示与材质</span><span class="section-en">MATERIAL</span></div>
+            <div class="section-line"><span>鏄剧ず涓庢潗璐?/span><span class="section-en">MATERIAL</span></div>
             <div class="slider-field compact">
-              <div class="slider-label"><label for="roughness">表面粗糙度</label><output id="roughnessOut">80%</output></div>
+              <div class="slider-label"><label for="roughness">琛ㄩ潰绮楃硻搴?/label><output id="roughnessOut">80%</output></div>
               <input type="range" id="roughness" min="0" max="100" value="80" />
             </div>
             <div class="slider-field compact">
-              <div class="slider-label"><label for="metalness">金属质感</label><output id="metalnessOut">6%</output></div>
+              <div class="slider-label"><label for="metalness">閲戝睘璐ㄦ劅</label><output id="metalnessOut">6%</output></div>
               <input type="range" id="metalness" min="0" max="100" value="6" />
             </div>
             <div class="switch-list">
-              <label class="switch-row"><span><b>平滑着色</b><small>显示运算生成的柔和法线</small></span><input type="checkbox" id="smoothShading" checked /><i class="switch"></i></label>
-              <label class="switch-row"><span><b>线框叠加</b><small>检查三角面分布</small></span><input type="checkbox" id="wireframeToggle" /><i class="switch"></i></label>
-              <label class="switch-row"><span><b>机库地台</b><small>显示参考网格与阴影</small></span><input type="checkbox" id="floorToggle" checked /><i class="switch"></i></label>
-              <label class="switch-row"><span><b>自动旋转</b><small>展示模型用缓慢转台</small></span><input type="checkbox" id="autoRotateToggle" /><i class="switch"></i></label>
+              <label class="switch-row"><span><b>骞虫粦鐫€鑹?/b><small>鏄剧ず杩愮畻鐢熸垚鐨勬煍鍜屾硶绾?/small></span><input type="checkbox" id="smoothShading" checked /><i class="switch"></i></label>
+              <label class="switch-row"><span><b>绾挎鍙犲姞</b><small>妫€鏌ヤ笁瑙掗潰鍒嗗竷</small></span><input type="checkbox" id="wireframeToggle" /><i class="switch"></i></label>
+              <label class="switch-row"><span><b>鏈哄簱鍦板彴</b><small>鏄剧ず鍙傝€冪綉鏍间笌闃村奖</small></span><input type="checkbox" id="floorToggle" checked /><i class="switch"></i></label>
+              <label class="switch-row"><span><b>鑷姩鏃嬭浆</b><small>灞曠ず妯″瀷鐢ㄧ紦鎱㈣浆鍙?/small></span><input type="checkbox" id="autoRotateToggle" /><i class="switch"></i></label>
             </div>
 
-            <div class="section-line"><span>贴图与 UV</span><span class="section-en">TEXTURE</span></div>
+            <div class="section-line"><span>璐村浘涓?UV</span><span class="section-en">TEXTURE</span></div>
             <div class="info-stack">
-              <div><span>当前贴图</span><b id="textureSizeLabel">4096 × 4096</b></div>
-              <div><span>UV 利用率</span><b id="uvFillLabel">—</b></div>
-              <div><span>源文件</span><b id="sourceFormatLabel">—</b></div>
+              <div><span>褰撳墠璐村浘</span><b id="textureSizeLabel">4096 脳 4096</b></div>
+              <div><span>UV 鍒╃敤鐜?/span><b id="uvFillLabel">鈥?/b></div>
+              <div><span>婧愭枃浠?/span><b id="sourceFormatLabel">鈥?/b></div>
             </div>
-            <button class="btn btn-wide btn-outline" id="openTextureBtn"><span data-icon="scan"></span><span>查看皮肤贴图与 UV</span></button>
+            <button class="btn btn-wide btn-outline" id="openTextureBtn"><span data-icon="scan"></span><span>鏌ョ湅鐨偆璐村浘涓?UV</span></button>
             <div class="panel-note">
               <span class="note-mark" data-icon="shield"></span>
-              <p>所有解析和绘制均在本机浏览器内完成，模型与贴图不会上传到任何服务器。</p>
+              <p>鎵€鏈夎В鏋愬拰缁樺埗鍧囧湪鏈満娴忚鍣ㄥ唴瀹屾垚锛屾ā鍨嬩笌璐村浘涓嶄細涓婁紶鍒颁换浣曟湇鍔″櫒銆?/p>
             </div>
           </div>
 
@@ -251,88 +251,91 @@
             <div class="part-intro">
               <span class="part-intro-icon" data-icon="layers2"></span>
               <div>
-                <b>单独选择部件</b>
-                <p>选中一个网格部件后，画笔、填充和新贴花只作用在该部件上，其他部件保持可见但不可绘制。</p>
+                <b>鍗曠嫭閫夋嫨閮ㄤ欢</b>
+                <p>閫変腑涓€涓綉鏍奸儴浠跺悗锛岀敾绗斻€佸～鍏呭拰鏂拌创鑺卞彧浣滅敤鍦ㄨ閮ㄤ欢涓婏紝鍏朵粬閮ㄤ欢淇濇寔鍙浣嗕笉鍙粯鍒躲€?/p>
               </div>
             </div>
             <div class="part-toolbar">
-              <input class="text-input" id="partSearch" type="search" placeholder="搜索部件名称…" autocomplete="off" />
-              <button class="btn btn-quiet" id="partClearBtn" title="取消部件限制">全部</button>
+              <input class="text-input" id="partSearch" type="search" placeholder="鎼滅储閮ㄤ欢鍚嶇О鈥? autocomplete="off" />
+              <button class="btn btn-quiet" id="partClearBtn" title="鍙栨秷閮ㄤ欢闄愬埗">鍏ㄩ儴</button>
             </div>
             <div class="part-category-row">
-              <select class="select" id="partCategorySelect" aria-label="按部件类型筛选"></select>
+              <select class="select" id="partCategorySelect" aria-label="鎸夐儴浠剁被鍨嬬瓫閫?></select>
             </div>
             <div class="part-visibility-actions">
-              <button class="btn btn-quiet" id="partHideCategoryBtn">隐藏此类</button>
-              <button class="btn btn-quiet" id="partShowAllBtn">显示全部</button>
+              <button class="btn btn-quiet" id="partHideCategoryBtn">闅愯棌姝ょ被</button>
+              <button class="btn btn-quiet" id="partShowAllBtn">鏄剧ず鍏ㄩ儴</button>
             </div>
             <div class="part-summary">
-              <span id="partCurrent">全部部件</span>
-              <span id="partVisibleCount">—</span>
+              <span id="partCurrent">鍏ㄩ儴閮ㄤ欢</span>
+              <span id="partVisibleCount">鈥?/span>
             </div>
             <button class="btn btn-quiet part-pick-btn" id="partPickBtn">
-              <span data-icon="crosshair"></span>点击模型拾取部件
+              <span data-icon="crosshair"></span>鐐瑰嚮妯″瀷鎷惧彇閮ㄤ欢
             </button>
             <div class="part-list" id="partList"></div>
-            <p class="tiny-note">部件名称来自模型内部的网格对象（OBJ 的 o 名称 / GLTF 节点名）。高亮会显示当前选择；选择“全部”可恢复全模型绘制。</p>
+            <p class="tiny-note">閮ㄤ欢鍚嶇О鏉ヨ嚜妯″瀷鍐呴儴鐨勭綉鏍煎璞★紙OBJ 鐨?o 鍚嶇О / GLTF 鑺傜偣鍚嶏級銆傞珮浜細鏄剧ず褰撳墠閫夋嫨锛涢€夋嫨鈥滃叏閮ㄢ€濆彲鎭㈠鍏ㄦā鍨嬬粯鍒躲€?/p>
           </div>
 
           <div class="panel-pane" id="pane-files">
             <div class="file-hero">
               <span class="file-hero-icon" data-icon="save"></span>
               <div>
-                <b>工程与文件</b>
-                <p>保存可继续编辑的 <strong>.hangar</strong> 工程，或导入 ZIP 模型包。</p>
+                <b>宸ョ▼涓庢枃浠?/b>
+                <p>淇濆瓨鍙户缁紪杈戠殑 <strong>.hangar</strong> 宸ョ▼锛屾垨瀵煎叆 ZIP 妯″瀷鍖呫€?/p>
               </div>
             </div>
 
-            <div class="section-line"><span>工程文件</span><span class="section-en">PROJECT</span></div>
+            <div class="section-line"><span>宸ョ▼鏂囦欢</span><span class="section-en">PROJECT</span></div>
             <div class="file-button-stack">
               <button class="btn btn-primary btn-wide" id="saveProjectBtn">
-                <span data-icon="save"></span><span>保存工程 .hangar</span>
+                <span data-icon="save"></span><span>淇濆瓨宸ョ▼ .hangar</span>
               </button>
               <button class="btn btn-outline btn-wide" id="openProjectBtn">
-                <span data-icon="folderOpen"></span><span>打开工程 .hangar</span>
+                <span data-icon="folderOpen"></span><span>鎵撳紑宸ョ▼ .hangar</span>
               </button>
             </div>
             <div class="info-stack">
-              <div><span>当前工程</span><b id="projectFileLabel">未保存</b></div>
-              <div><span>最后保存</span><b id="projectSavedAt">—</b></div>
-              <div><span>工程大小</span><b id="projectSizeLabel">—</b></div>
+              <div><span>褰撳墠宸ョ▼</span><b id="projectFileLabel">鏈繚瀛?/b></div>
+              <div><span>鏈€鍚庝繚瀛?/span><b id="projectSavedAt">鈥?/b></div>
+              <div><span>宸ョ▼澶у皬</span><b id="projectSizeLabel">鈥?/b></div>
             </div>
-            <p class="tiny-note">工程包含当前模型几何、全部图层、UV 掩码与视角设置，可重新打开继续绘制。</p>
+            <p class="tiny-note">宸ョ▼鍖呭惈褰撳墠妯″瀷鍑犱綍銆佸叏閮ㄥ浘灞傘€乁V 鎺╃爜涓庤瑙掕缃紝鍙噸鏂版墦寮€缁х画缁樺埗銆?/p>
 
-            <div class="section-line"><span>快速保存</span><span class="section-en">EXPORT</span></div>
+            <div class="section-line"><span>蹇€熶繚瀛?/span><span class="section-en">EXPORT</span></div>
             <div class="file-save-grid">
-              <button class="btn btn-outline" id="quickSavePngBtn"><span data-icon="fileImage"></span><span>皮肤 PNG</span></button>
-              <button class="btn btn-outline" id="quickSaveGlbBtn"><span data-icon="box"></span><span>模型 GLB</span></button>
+              <button class="btn btn-outline" id="quickSavePngBtn"><span data-icon="fileImage"></span><span>鐨偆 PNG</span></button>
+              <button class="btn btn-outline" id="quickSaveGlbBtn"><span data-icon="box"></span><span>妯″瀷 GLB</span></button>
             </div>
-            <button class="btn btn-quiet btn-wide" id="quickExportBtn">打开完整导出面板…</button>
+            <button class="btn btn-quiet btn-wide" id="quickExportBtn">鎵撳紑瀹屾暣瀵煎嚭闈㈡澘鈥?/button>
 
-            <div class="section-line"><span>导入</span><span class="section-en">IMPORT</span></div>
+            <div class="section-line"><span>瀵煎叆</span><span class="section-en">IMPORT</span></div>
             <div class="field-row">
-              <label for="importModeSelect">导入模式</label>
+              <label for="importModeSelect">瀵煎叆妯″紡</label>
               <select class="select" id="importModeSelect">
-                <option value="body">机体贴图（飞机；坦克/直升机/舰船自动完整）</option>
-                <option value="full">完整模型（全部材质打包）</option>
+                <option value="body">鏈轰綋璐村浘锛堥鏈猴紱鍧﹀厠/鐩村崌鏈?鑸拌埞鑷姩瀹屾暣锛?/option>
+                <option value="full">瀹屾暣妯″瀷锛堝叏閮ㄦ潗璐ㄦ墦鍖咃級</option>
               </select>
             </div>
             <div class="file-button-stack">
               <button class="btn btn-outline btn-wide" id="importZipBtn">
-                <span data-icon="archive"></span><span>导入 ZIP 模型包</span>
+                <span data-icon="archive"></span><span>瀵煎叆 ZIP 妯″瀷鍖?/span>
               </button>
               <button class="btn btn-quiet btn-wide" id="importFolderBtn">
-                <span data-icon="folderOpen"></span><span>选择模型文件夹</span>
+                <span data-icon="folderOpen"></span><span>閫夋嫨妯″瀷鏂囦欢澶?/span>
+              </button>
+              <button class="btn btn-quiet btn-wide" id="cdkExtractBtn">
+                <span data-icon="settings2"></span><span>浠庢垬闆?CDK 鎻愬彇</span>
               </button>
             </div>
-            <p class="tiny-note" id="importModeNote">机体贴图模式面向飞机：使用主材质及原始 UV/贴图，排除座舱内饰、座椅、武器等。检测到坦克/装甲车辆时自动改用完整模型，保留车体、炮塔、火炮、履带和轮组。</p>
-            <p class="tiny-note">ZIP 内可包含 OBJ + MTL + 贴图、GLTF + BIN、STL。也可以直接把 ZIP 或整个模型文件夹拖进窗口。</p>
+            <p class="tiny-note" id="importModeNote">鏈轰綋璐村浘妯″紡闈㈠悜椋炴満锛氫娇鐢ㄤ富鏉愯川鍙婂師濮?UV/璐村浘锛屾帓闄ゅ骇鑸卞唴楗般€佸骇妞呫€佹鍣ㄧ瓑銆傛娴嬪埌鍧﹀厠/瑁呯敳杞﹁締鏃惰嚜鍔ㄦ敼鐢ㄥ畬鏁存ā鍨嬶紝淇濈暀杞︿綋銆佺偖濉斻€佺伀鐐€佸饱甯﹀拰杞粍銆?/p>
+            <p class="tiny-note">ZIP 鍐呭彲鍖呭惈 OBJ + MTL + 璐村浘銆丟LTF + BIN銆丼TL銆備篃鍙互鐩存帴鎶?ZIP 鎴栨暣涓ā鍨嬫枃浠跺す鎷栬繘绐楀彛銆?/p>
 
             <div class="panel-note">
               <span class="note-mark" data-icon="info"></span>
-              <p>关闭窗口时若有未保存修改，会弹出系统确认；选择“退出并丢弃修改”即可正常退出。</p>
+              <p>鍏抽棴绐楀彛鏃惰嫢鏈夋湭淇濆瓨淇敼锛屼細寮瑰嚭绯荤粺纭锛涢€夋嫨鈥滈€€鍑哄苟涓㈠純淇敼鈥濆嵆鍙甯搁€€鍑恒€?/p>
             </div>
-            <button class="btn btn-quiet btn-wide file-exit-btn" id="exitAppBtn"><span data-icon="x"></span><span>关闭 HANGAR</span></button>
+            <button class="btn btn-quiet btn-wide file-exit-btn" id="exitAppBtn"><span data-icon="x"></span><span>鍏抽棴 HANGAR</span></button>
           </div>
 
           <div class="panel-bottom">
@@ -344,7 +347,7 @@
         </aside>
 
         <main class="stage" id="stage">
-          <canvas id="viewport" aria-label="三维模型绘制视口"></canvas>
+          <canvas id="viewport" aria-label="涓夌淮妯″瀷缁樺埗瑙嗗彛"></canvas>
           <div class="asset-drag-ghost" id="assetDragGhost" hidden><img alt="" /></div>
           <div class="stage-vignette" aria-hidden="true"></div>
           <div class="stage-scanlines" aria-hidden="true"></div>
@@ -352,54 +355,57 @@
           <section class="workspace-empty" id="workspaceEmpty">
             <div class="workspace-empty-card">
               <span class="eyebrow">EMPTY LOCAL WORKSPACE</span>
-              <h2>导入你的模型开始涂装</h2>
-              <p>不再内置示例载具。把 STL / OBJ / GLTF / GLB、ZIP 模型包或整个模型文件夹拖进窗口，也可以从本地选择。</p>
+              <h2>瀵煎叆浣犵殑妯″瀷寮€濮嬫秱瑁?/h2>
+              <p>涓嶅啀鍐呯疆绀轰緥杞藉叿銆傛妸 STL / OBJ / GLTF / GLB銆乑IP 妯″瀷鍖呮垨鏁翠釜妯″瀷鏂囦欢澶规嫋杩涚獥鍙ｏ紝涔熷彲浠ヤ粠鏈湴閫夋嫨銆?/p>
               <div class="workspace-empty-actions">
                 <button class="btn btn-primary" data-trigger-model-import>
-                  <span data-icon="upload"></span><span>选择模型文件</span>
+                  <span data-icon="upload"></span><span>閫夋嫨妯″瀷鏂囦欢</span>
+                </button>
+                <button class="btn btn-outline" id="emptyCdkExtractBtn">
+                  <span data-icon="settings2"></span><span>浠庢垬闆?CDK 鎻愬彇</span>
                 </button>
                 <button class="btn btn-outline" id="emptyOpenProjectBtn">
-                  <span data-icon="folderOpen"></span><span>打开 .hangar 工程</span>
+                  <span data-icon="folderOpen"></span><span>鎵撳紑 .hangar 宸ョ▼</span>
                 </button>
               </div>
-              <small>支持 OBJ + MTL + 贴图、GLTF + BIN、STL、ZIP；导入模式可在“文件”选项卡切换。</small>
+              <small>鏀寔 OBJ + MTL + 璐村浘銆丟LTF + BIN銆丼TL銆乑IP锛涘鍏ユā寮忓彲鍦ㄢ€滄枃浠垛€濋€夐」鍗″垏鎹€?/small>
             </div>
           </section>
 
           <div class="stage-top">
             <div class="airframe-tag">
-              <span class="format-badge" id="stageFormat">—</span>
+              <span class="format-badge" id="stageFormat">鈥?/span>
               <div class="airframe-tag-copy">
                 <span class="eyebrow">CURRENT MODEL</span>
-                <b id="stageModelName">尚未导入模型</b>
+                <b id="stageModelName">灏氭湭瀵煎叆妯″瀷</b>
               </div>
               <span class="airframe-divider"></span>
               <span class="airframe-meta" id="stageModelMeta">NO MODEL</span>
             </div>
             <div class="stage-actions">
-              <div class="mode-switch" role="group" aria-label="交互模式">
-                <button class="mode-btn is-active" data-mode="paint" title="绘制模式：左键绘画">
-                  <span data-icon="brush"></span><span>绘制</span>
+              <div class="mode-switch" role="group" aria-label="浜や簰妯″紡">
+                <button class="mode-btn is-active" data-mode="paint" title="缁樺埗妯″紡锛氬乏閿粯鐢?>
+                  <span data-icon="brush"></span><span>缁樺埗</span>
                 </button>
-                <button class="mode-btn" data-mode="view" title="观察模式：左键旋转">
-                  <span data-icon="orbit"></span><span>观察</span>
+                <button class="mode-btn" data-mode="view" title="瑙傚療妯″紡锛氬乏閿棆杞?>
+                  <span data-icon="orbit"></span><span>瑙傚療</span>
                 </button>
               </div>
               <span class="top-divider"></span>
-              <button class="icon-btn stage-icon" id="screenshotBtn" title="截取机库视图" data-icon="camera"></button>
-              <button class="icon-btn stage-icon" id="fullscreenBtn" title="全屏工作台" data-icon="maximize"></button>
+              <button class="icon-btn stage-icon" id="screenshotBtn" title="鎴彇鏈哄簱瑙嗗浘" data-icon="camera"></button>
+              <button class="icon-btn stage-icon" id="fullscreenBtn" title="鍏ㄥ睆宸ヤ綔鍙? data-icon="maximize"></button>
             </div>
           </div>
 
           <div class="stage-side-tools">
-            <button class="stage-tool" id="stageFrameBtn" title="聚焦模型 (F)"><span data-icon="focus"></span><small>FIT</small></button>
-            <button class="stage-tool" id="stageWireBtn" title="线框模式"><span data-icon="grid"></span><small>WIRE</small></button>
-            <button class="stage-tool" id="stageTextureBtn" title="打开皮肤贴图"><span data-icon="layers2"></span><small>MAP</small></button>
+            <button class="stage-tool" id="stageFrameBtn" title="鑱氱劍妯″瀷 (F)"><span data-icon="focus"></span><small>FIT</small></button>
+            <button class="stage-tool" id="stageWireBtn" title="绾挎妯″紡"><span data-icon="grid"></span><small>WIRE</small></button>
+            <button class="stage-tool" id="stageTextureBtn" title="鎵撳紑鐨偆璐村浘"><span data-icon="layers2"></span><small>MAP</small></button>
           </div>
 
           <div class="viewport-caption">
             <span class="caption-index">01</span>
-            <span id="viewHint">左键绘制 · 右键旋转视角 · 中键平移 · 滚轮缩放</span>
+            <span id="viewHint">宸﹂敭缁樺埗 路 鍙抽敭鏃嬭浆瑙嗚 路 涓敭骞崇Щ 路 婊氳疆缂╂斁</span>
           </div>
 
           <div class="stage-bottom-left">
@@ -407,7 +413,7 @@
               <span class="readout-swatch" id="readoutSwatch"></span>
               <div>
                 <span class="eyebrow" id="readoutKicker">BRUSH ACTIVE</span>
-                <b id="readoutTool">圆头画笔</b>
+                <b id="readoutTool">鍦嗗ご鐢荤瑪</b>
               </div>
               <span class="readout-divider"></span>
               <div class="readout-numbers">
@@ -418,11 +424,11 @@
           </div>
 
           <div class="stage-bottom-right">
-            <button class="texture-peek" id="texturePeek" title="打开皮肤贴图">
+            <button class="texture-peek" id="texturePeek" title="鎵撳紑鐨偆璐村浘">
               <span class="texture-peek-frame"><canvas id="textureThumb" width="96" height="96"></canvas><i></i></span>
-              <span class="texture-peek-label">LIVE TEXTURE<small>4K · RGB</small></span>
+              <span class="texture-peek-label">LIVE TEXTURE<small>4K 路 RGB</small></span>
             </button>
-            <div class="axis-wrap" title="视图方向">
+            <div class="axis-wrap" title="瑙嗗浘鏂瑰悜">
               <canvas id="axisGizmo" width="88" height="88"></canvas>
               <span>VIEW</span>
             </div>
@@ -446,8 +452,8 @@
                 </svg>
               </div>
               <span class="eyebrow" id="loadingKicker">INITIALIZING WORKSHOP</span>
-              <h3 id="loadingTitle">正在准备涂装工作台</h3>
-              <p id="loadingDetail">准备本地涂装工作区…</p>
+              <h3 id="loadingTitle">姝ｅ湪鍑嗗娑傝宸ヤ綔鍙?/h3>
+              <p id="loadingDetail">鍑嗗鏈湴娑傝宸ヤ綔鍖衡€?/p>
               <div class="progress-track"><i id="loadingBar"></i></div>
               <div class="progress-meta"><span id="loadingPct">0%</span><span id="loadingPhase">BOOT</span></div>
             </div>
@@ -457,15 +463,15 @@
             <div class="drop-card">
               <span class="drop-icon" data-icon="upload"></span>
               <span class="eyebrow">DROP TO IMPORT</span>
-              <h3>释放以导入模型、ZIP 或工程</h3>
-              <p>支持 STL / OBJ / GLTF / GLB / ZIP；图片会加入贴花素材库，.hangar 会打开工程。<br/>可直接拖入整个模型文件夹，或连同 MTL / 贴图一起拖入。</p>
+              <h3>閲婃斁浠ュ鍏ユā鍨嬨€乑IP 鎴栧伐绋?/h3>
+              <p>鏀寔 STL / OBJ / GLTF / GLB / ZIP锛涘浘鐗囦細鍔犲叆璐磋姳绱犳潗搴擄紝.hangar 浼氭墦寮€宸ョ▼銆?br/>鍙洿鎺ユ嫋鍏ユ暣涓ā鍨嬫枃浠跺す锛屾垨杩炲悓 MTL / 璐村浘涓€璧锋嫋鍏ャ€?/p>
             </div>
           </div>
 
           <div class="decal-stamp-preview" id="decalStampPreview" hidden>
             <img id="decalStampPreviewImage" alt="" draggable="false">
             <canvas id="decalStampCanvas" aria-hidden="true"></canvas>
-            <span class="decal-stamp-preview-label" id="decalStampPreviewLabel">投影贴花 · 单击放置</span>
+            <span class="decal-stamp-preview-label" id="decalStampPreviewLabel">鎶曞奖璐磋姳 路 鍗曞嚮鏀剧疆</span>
           </div>
 
           <div class="stage-toasts" id="toastStack" aria-live="polite"></div>
@@ -476,108 +482,108 @@
           <div class="stage-corner corner-br" aria-hidden="true"></div>
         </main>
 
-        <aside class="right-panel" aria-label="工具设置">
+        <aside class="right-panel" aria-label="宸ュ叿璁剧疆">
           <div class="tool-head">
             <div class="tool-head-icon" id="toolHeadIcon"><span data-icon="brush"></span></div>
             <div class="tool-head-copy">
               <span class="eyebrow" id="toolKicker">PAINT TOOL / B</span>
-              <h2 id="toolTitle">圆头画笔</h2>
-              <p id="toolDescription">在模型表面直接绘制，支持压感与柔边笔触。</p>
+              <h2 id="toolTitle">鍦嗗ご鐢荤瑪</h2>
+              <p id="toolDescription">鍦ㄦā鍨嬭〃闈㈢洿鎺ョ粯鍒讹紝鏀寔鍘嬫劅涓庢煍杈圭瑪瑙︺€?/p>
             </div>
           </div>
 
           <div class="right-scroll">
             <section class="property-section" id="colorSection">
-              <div class="section-heading"><span>颜色</span><span class="section-en">COLOR</span></div>
+              <div class="section-heading"><span>棰滆壊</span><span class="section-en">COLOR</span></div>
               <div class="color-control">
-                <button class="color-preview" id="colorPreviewBtn" title="打开颜色选择器">
+                <button class="color-preview" id="colorPreviewBtn" title="鎵撳紑棰滆壊閫夋嫨鍣?>
                   <span id="colorPreviewFill"></span>
-                  <input type="color" id="colorInput" value="#6d7759" aria-label="选择颜色" />
+                  <input type="color" id="colorInput" value="#6d7759" aria-label="閫夋嫨棰滆壊" />
                 </button>
                 <div class="color-values">
                   <label for="hexInput">HEX</label>
                   <div class="hex-row"><span>#</span><input id="hexInput" type="text" maxlength="6" spellcheck="false" value="6d7759"/></div>
-                  <small>吸管：I</small>
+                  <small>鍚哥锛欼</small>
                 </div>
-                <button class="icon-btn picker-inline" id="pickerInlineBtn" title="从模型拾取颜色" data-icon="pipette"></button>
+                <button class="icon-btn picker-inline" id="pickerInlineBtn" title="浠庢ā鍨嬫嬀鍙栭鑹? data-icon="pipette"></button>
               </div>
               <div class="swatch-grid" id="swatchGrid"></div>
             </section>
 
             <section class="property-section" id="stampSection" hidden>
-              <div class="section-heading"><span>贴花工具</span><span class="section-en">DECAL TOOL</span></div>
+              <div class="section-heading"><span>璐磋姳宸ュ叿</span><span class="section-en">DECAL TOOL</span></div>
               <div class="stamp-selected" id="stampSelected">
-                <span class="stamp-thumb"><img id="stampThumbImg" alt="" /><i>选择素材</i></span>
-                <div><b id="stampName">未选择图片</b><small id="stampMeta">前往左侧素材面板</small></div>
-                <button class="icon-btn icon-btn-sm" id="stampChooseBtn" title="打开素材库" data-icon="images"></button>
+                <span class="stamp-thumb"><img id="stampThumbImg" alt="" /><i>閫夋嫨绱犳潗</i></span>
+                <div><b id="stampName">鏈€夋嫨鍥剧墖</b><small id="stampMeta">鍓嶅線宸︿晶绱犳潗闈㈡澘</small></div>
+                <button class="icon-btn icon-btn-sm" id="stampChooseBtn" title="鎵撳紑绱犳潗搴? data-icon="images"></button>
               </div>
-              <div class="stamp-mode-switch" id="stampModeSwitch" role="group" aria-label="贴花放置方式">
-                <button class="stamp-mode-button" data-stamp-mode="etch">笔触刻蚀</button>
-                <button class="stamp-mode-button" data-stamp-mode="project">单击投影</button>
+              <div class="stamp-mode-switch" id="stampModeSwitch" role="group" aria-label="璐磋姳鏀剧疆鏂瑰紡">
+                <button class="stamp-mode-button" data-stamp-mode="etch">绗旇Е鍒昏殌</button>
+                <button class="stamp-mode-button" data-stamp-mode="project">鍗曞嚮鎶曞奖</button>
               </div>
               <div class="etch-controls" id="etchControls" hidden>
                 <div class="slider-field compact">
-                  <div class="slider-label"><label for="etchBrushSize">刻蚀笔刷</label><output id="etchBrushSizeOut">48 px</output></div>
+                  <div class="slider-label"><label for="etchBrushSize">鍒昏殌绗斿埛</label><output id="etchBrushSizeOut">48 px</output></div>
                   <input type="range" id="etchBrushSize" min="2" max="256" value="48" />
                 </div>
-                <p class="tiny-note">先单击模型确定贴花位置，再按住左键在图案上涂抹；笔刷经过的区域会生成一张高精度刻蚀贴花。换位置重新单击会新建一张，旧贴花保留。</p>
-                <button class="chip-button" id="etchRepositionBtn">重新定位</button>
+                <p class="tiny-note">鍏堝崟鍑绘ā鍨嬬‘瀹氳创鑺变綅缃紝鍐嶆寜浣忓乏閿湪鍥炬涓婃秱鎶癸紱绗斿埛缁忚繃鐨勫尯鍩熶細鐢熸垚涓€寮犻珮绮惧害鍒昏殌璐磋姳銆傛崲浣嶇疆閲嶆柊鍗曞嚮浼氭柊寤轰竴寮狅紝鏃ц创鑺变繚鐣欍€?/p>
+                <button class="chip-button" id="etchRepositionBtn">閲嶆柊瀹氫綅</button>
               </div>
               <div class="field-row">
-                <label for="stampBlend">混合模式</label>
+                <label for="stampBlend">娣峰悎妯″紡</label>
                 <select class="select" id="stampBlend">
-                  <option value="source-over">正常 Normal</option>
-                  <option value="multiply">正片叠底 Multiply</option>
-                  <option value="screen">滤色 Screen</option>
-                  <option value="overlay">叠加 Overlay</option>
+                  <option value="source-over">姝ｅ父 Normal</option>
+                  <option value="multiply">姝ｇ墖鍙犲簳 Multiply</option>
+                  <option value="screen">婊よ壊 Screen</option>
+                  <option value="overlay">鍙犲姞 Overlay</option>
                 </select>
               </div>
               <div class="slider-field compact">
-                <div class="slider-label"><label for="stampOpacity">贴画不透明度</label><output id="stampOpacityOut">100%</output></div>
+                <div class="slider-label"><label for="stampOpacity">璐寸敾涓嶉€忔槑搴?/label><output id="stampOpacityOut">100%</output></div>
                 <input type="range" id="stampOpacity" min="0" max="100" value="100" />
               </div>
               <div class="slider-field compact">
-                <div class="slider-label"><label for="stampRotation">旋转角度</label><output id="stampRotationOut">0°</output></div>
+                <div class="slider-label"><label for="stampRotation">鏃嬭浆瑙掑害</label><output id="stampRotationOut">0掳</output></div>
                 <input type="range" id="stampRotation" min="-180" max="180" value="0" />
               </div>
               <div class="stamp-actions">
-                <button class="chip-button" id="stampFlipX"><span data-icon="flipHorizontal2"></span>水平翻转</button>
-                <button class="chip-button" id="stampFlipY"><span data-icon="flipVertical2"></span>垂直翻转</button>
+                <button class="chip-button" id="stampFlipX"><span data-icon="flipHorizontal2"></span>姘村钩缈昏浆</button>
+                <button class="chip-button" id="stampFlipY"><span data-icon="flipVertical2"></span>鍨傜洿缈昏浆</button>
               </div>
               <div class="decal-objects">
                 <div class="decal-objects-head">
-                  <span>贴花对象 <b id="decalCount">0</b></span>
+                  <span>璐磋姳瀵硅薄 <b id="decalCount">0</b></span>
                   <span class="decal-native-tag">NATIVE PIXELS</span>
                 </div>
                 <div class="decal-object-list" id="decalObjectList"></div>
                 <div class="decal-object-actions">
-                  <button class="chip-button" id="decalDeselectBtn">取消选择</button>
-                  <button class="chip-button chip-danger" id="decalDeleteBtn" disabled>删除选中</button>
+                  <button class="chip-button" id="decalDeselectBtn">鍙栨秷閫夋嫨</button>
+                  <button class="chip-button chip-danger" id="decalDeleteBtn" disabled>鍒犻櫎閫変腑</button>
                 </div>
-                <p class="tiny-note" id="decalNativeInfo">贴花按原图分辨率采样，独立对象缩放只重建网格；笔触刻蚀以原图/蒙版合成，不会先缩放到屏幕预览尺寸。</p>
+                <p class="tiny-note" id="decalNativeInfo">璐磋姳鎸夊師鍥惧垎杈ㄧ巼閲囨牱锛岀嫭绔嬪璞＄缉鏀惧彧閲嶅缓缃戞牸锛涚瑪瑙﹀埢铓€浠ュ師鍥?钂欑増鍚堟垚锛屼笉浼氬厛缂╂斁鍒板睆骞曢瑙堝昂瀵搞€?/p>
               </div>
-              <p class="tiny-note" id="stampNote">选择素材后移动鼠标对位，单击把图案投影到表面；Ctrl+右键旋转，Shift+右键缩放。贴花仍保持原图像素。</p>
+              <p class="tiny-note" id="stampNote">閫夋嫨绱犳潗鍚庣Щ鍔ㄩ紶鏍囧浣嶏紝鍗曞嚮鎶婂浘妗堟姇褰卞埌琛ㄩ潰锛汣trl+鍙抽敭鏃嬭浆锛孲hift+鍙抽敭缂╂斁銆傝创鑺变粛淇濇寔鍘熷浘鍍忕礌銆?/p>
             </section>
 
             <section class="property-section" id="brushSection">
-              <div class="section-heading"><span>笔触参数</span><span class="section-en">BRUSH PROFILE</span></div>
+              <div class="section-heading"><span>绗旇Е鍙傛暟</span><span class="section-en">BRUSH PROFILE</span></div>
               <div class="brush-preview-wrap">
                 <div class="brush-preview" id="brushPreview">
                   <span class="brush-preview-ring" id="brushPreviewRing"></span>
                   <span class="brush-preview-label" id="brushPreviewLabel">64 px</span>
                 </div>
                 <div class="brush-preview-copy">
-                  <b id="brushPresetName">常规圆头</b>
-                  <small>所有笔触都按屏幕像素计算，缩放视图时保持手感一致。</small>
+                  <b id="brushPresetName">甯歌鍦嗗ご</b>
+                  <small>鎵€鏈夌瑪瑙﹂兘鎸夊睆骞曞儚绱犺绠楋紝缂╂斁瑙嗗浘鏃朵繚鎸佹墜鎰熶竴鑷淬€?/small>
                 </div>
               </div>
 
               <div class="slider-field">
                 <div class="slider-label">
-                  <label for="brushSize" id="brushSizeLabel">笔刷大小</label>
-                  <span class="decal-size-edit" id="decalSizeWrap" hidden title="自定义贴花尺寸 1–1000 px">
-                    <span>自定义</span>
-                    <input class="decal-size-input" id="decalSizeInput" type="number" min="1" max="1000" value="64" title="输入 1–1000 px 的贴花尺寸" />
+                  <label for="brushSize" id="brushSizeLabel">绗斿埛澶у皬</label>
+                  <span class="decal-size-edit" id="decalSizeWrap" hidden title="鑷畾涔夎创鑺卞昂瀵?1鈥?000 px">
+                    <span>鑷畾涔?/span>
+                    <input class="decal-size-input" id="decalSizeInput" type="number" min="1" max="1000" value="64" title="杈撳叆 1鈥?000 px 鐨勮创鑺卞昂瀵? />
                     <span>px</span>
                   </span>
                   <output id="brushSizeOut">64 px</output>
@@ -586,62 +592,62 @@
                 <div class="slider-scale" id="brushSizeScale"><span>1</span><span>80</span><span>160</span><span>240</span><span>320</span></div>
               </div>
               <div class="slider-field">
-                <div class="slider-label"><label for="brushHardness">边缘硬度</label><output id="brushHardnessOut">72%</output></div>
+                <div class="slider-label"><label for="brushHardness">杈圭紭纭害</label><output id="brushHardnessOut">72%</output></div>
                 <input type="range" id="brushHardness" min="0" max="100" value="72" />
               </div>
               <div class="slider-field">
-                <div class="slider-label"><label for="brushOpacity">笔触不透明度</label><output id="brushOpacityOut">85%</output></div>
+                <div class="slider-label"><label for="brushOpacity">绗旇Е涓嶉€忔槑搴?/label><output id="brushOpacityOut">85%</output></div>
                 <input type="range" id="brushOpacity" min="1" max="100" value="85" />
               </div>
               <div class="slider-field">
-                <div class="slider-label"><label for="brushFlow">颜料流量</label><output id="brushFlowOut">100%</output></div>
+                <div class="slider-label"><label for="brushFlow">棰滄枡娴侀噺</label><output id="brushFlowOut">100%</output></div>
                 <input type="range" id="brushFlow" min="1" max="100" value="100" />
               </div>
               <div class="slider-field compact">
-                <div class="slider-label"><label for="brushSpacing">笔迹间距</label><output id="brushSpacingOut">12%</output></div>
+                <div class="slider-label"><label for="brushSpacing">绗旇抗闂磋窛</label><output id="brushSpacingOut">12%</output></div>
                 <input type="range" id="brushSpacing" min="2" max="50" value="12" />
               </div>
 
-              <div class="section-heading presets-heading"><span>快捷笔刷</span><span class="section-en">PRESETS</span></div>
+              <div class="section-heading presets-heading"><span>蹇嵎绗斿埛</span><span class="section-en">PRESETS</span></div>
               <div class="brush-presets" id="brushPresets">
-                <button class="brush-preset is-active" data-preset="round"><span class="preset-dot preset-round"></span><b>圆头</b><small>细节 / 大面积</small></button>
-                <button class="brush-preset" data-preset="soft"><span class="preset-dot preset-soft"></span><b>喷枪</b><small>柔和渐变</small></button>
-                <button class="brush-preset" data-preset="marker"><span class="preset-dot preset-marker"></span><b>马克笔</b><small>硬边 / 平涂</small></button>
-                <button class="brush-preset" data-preset="detail"><span class="preset-dot preset-detail"></span><b>勾线</b><small>小号 / 硬边</small></button>
+                <button class="brush-preset is-active" data-preset="round"><span class="preset-dot preset-round"></span><b>鍦嗗ご</b><small>缁嗚妭 / 澶ч潰绉?/small></button>
+                <button class="brush-preset" data-preset="soft"><span class="preset-dot preset-soft"></span><b>鍠锋灙</b><small>鏌斿拰娓愬彉</small></button>
+                <button class="brush-preset" data-preset="marker"><span class="preset-dot preset-marker"></span><b>椹厠绗?/b><small>纭竟 / 骞虫秱</small></button>
+                <button class="brush-preset" data-preset="detail"><span class="preset-dot preset-detail"></span><b>鍕剧嚎</b><small>灏忓彿 / 纭竟</small></button>
               </div>
               <label class="switch-row pressure-switch">
-                <span><b>笔压感应</b><small>支持数位笔压感</small></span>
+                <span><b>绗斿帇鎰熷簲</b><small>鏀寔鏁颁綅绗斿帇鎰?/small></span>
                 <input type="checkbox" id="pressureToggle" checked /><i class="switch"></i>
               </label>
             </section>
 
             <section class="property-section" id="fillSection" hidden>
-              <div class="section-heading"><span>填充设置</span><span class="section-en">BUCKET</span></div>
+              <div class="section-heading"><span>濉厖璁剧疆</span><span class="section-en">BUCKET</span></div>
               <div class="slider-field">
-                <div class="slider-label"><label for="fillTolerance">颜色容差</label><output id="fillToleranceOut">36</output></div>
+                <div class="slider-label"><label for="fillTolerance">棰滆壊瀹瑰樊</label><output id="fillToleranceOut">36</output></div>
                 <input type="range" id="fillTolerance" min="0" max="120" value="36" />
               </div>
               <div class="slider-field">
-                <div class="slider-label"><label for="fillOpacity">填充不透明度</label><output id="fillOpacityOut">100%</output></div>
+                <div class="slider-label"><label for="fillOpacity">濉厖涓嶉€忔槑搴?/label><output id="fillOpacityOut">100%</output></div>
                 <input type="range" id="fillOpacity" min="1" max="100" value="100" />
               </div>
-              <p class="tiny-note">油漆桶会在当前 UV 岛内按颜色容差扩散填充。Shift + 单击可整层填充当前颜色。</p>
+              <p class="tiny-note">娌规紗妗朵細鍦ㄥ綋鍓?UV 宀涘唴鎸夐鑹插宸墿鏁ｅ～鍏呫€係hift + 鍗曞嚮鍙暣灞傚～鍏呭綋鍓嶉鑹层€?/p>
             </section>
 
             <section class="property-section active-layer-section">
-              <div class="section-heading"><span>当前图层</span><span class="section-en">PAINT TARGET</span></div>
+              <div class="section-heading"><span>褰撳墠鍥惧眰</span><span class="section-en">PAINT TARGET</span></div>
               <button class="active-layer-row" id="activeLayerRow">
                 <span class="layer-mini-thumb"><canvas id="activeLayerThumb" width="42" height="42"></canvas></span>
-                <span class="active-layer-copy"><b id="activeLayerName">迷彩图层</b><small id="activeLayerMeta">正常 · 100%</small></span>
+                <span class="active-layer-copy"><b id="activeLayerName">杩峰僵鍥惧眰</b><small id="activeLayerMeta">姝ｅ父 路 100%</small></span>
                 <span class="layer-state-icon" id="activeLayerState" data-icon="lockOpen"></span>
               </button>
-              <p class="tiny-note">可以把原始贴图图层锁定，在上方新建图层进行无损绘制。</p>
+              <p class="tiny-note">鍙互鎶婂師濮嬭创鍥惧浘灞傞攣瀹氾紝鍦ㄤ笂鏂规柊寤哄浘灞傝繘琛屾棤鎹熺粯鍒躲€?/p>
             </section>
           </div>
 
           <div class="right-footer">
             <span class="footer-signal"><i></i> GPU PAINT ENGINE</span>
-            <span class="footer-meta">4096²</span>
+            <span class="footer-meta">4096虏</span>
           </div>
         </aside>
       </div>
@@ -654,12 +660,12 @@
           <span class="status-divider"></span>
           <span id="statusTriangles">18,420 TRIS</span>
         </div>
-        <div class="status-center"><span data-icon="mousePointer2"></span><span id="statusHint">左键绘制 · 右键旋转 · 中键平移 · F 聚焦</span></div>
+        <div class="status-center"><span data-icon="mousePointer2"></span><span id="statusHint">宸﹂敭缁樺埗 路 鍙抽敭鏃嬭浆 路 涓敭骞崇Щ 路 F 鑱氱劍</span></div>
         <div class="status-right">
-          <span><kbd>B</kbd> 画笔</span>
-          <span><kbd>E</kbd> 橡皮</span>
-          <span><kbd>[</kbd><kbd>]</kbd> 大小</span>
-          <span><kbd>Ctrl</kbd><kbd>Z</kbd> 撤销</span>
+          <span><kbd>B</kbd> 鐢荤瑪</span>
+          <span><kbd>E</kbd> 姗＄毊</span>
+          <span><kbd>[</kbd><kbd>]</kbd> 澶у皬</span>
+          <span><kbd>Ctrl</kbd><kbd>Z</kbd> 鎾ら攢</span>
           <span class="version-tag">v1.3.0</span>
         </div>
       </footer>
@@ -675,74 +681,74 @@
         <div class="modal-head">
           <div>
             <span class="eyebrow">BUNDLE & EXPORT</span>
-            <h2>导出涂装</h2>
+            <h2>瀵煎嚭娑傝</h2>
           </div>
           <button class="icon-btn modal-close" data-close-dialog="exportDialog" data-icon="x"></button>
         </div>
         <div class="modal-body">
-          <p class="modal-lead">把你的图层合成为最终皮肤贴图，并按所选格式打包模型或战雷载具模板。</p>
+          <p class="modal-lead">鎶婁綘鐨勫浘灞傚悎鎴愪负鏈€缁堢毊鑲よ创鍥撅紝骞舵寜鎵€閫夋牸寮忔墦鍖呮ā鍨嬫垨鎴橀浄杞藉叿妯℃澘銆?/p>
           <div class="export-options" id="exportOptions">
             <button class="export-card is-selected" data-format="glb">
               <span class="export-icon" data-icon="box"></span>
-              <span class="export-copy"><b>GLB 模型 + 贴图</b><small>推荐 · 直接保留 UV 与皮肤，可在任何支持 glTF 的软件中打开</small></span>
+              <span class="export-copy"><b>GLB 妯″瀷 + 璐村浘</b><small>鎺ㄨ崘 路 鐩存帴淇濈暀 UV 涓庣毊鑲わ紝鍙湪浠讳綍鏀寔 glTF 鐨勮蒋浠朵腑鎵撳紑</small></span>
               <span class="export-check" data-icon="check"></span>
             </button>
             <button class="export-card" data-format="obj">
               <span class="export-icon" data-icon="fileBox"></span>
-              <span class="export-copy"><b>OBJ + MTL + PNG（ZIP）</b><small>兼容多数建模软件与涂装导出流程</small></span>
+              <span class="export-copy"><b>OBJ + MTL + PNG锛圸IP锛?/b><small>鍏煎澶氭暟寤烘ā杞欢涓庢秱瑁呭鍑烘祦绋?/small></span>
               <span class="export-check" data-icon="check"></span>
             </button>
             <button class="export-card" data-format="png">
               <span class="export-icon" data-icon="fileImage"></span>
-              <span class="export-copy"><b>仅皮肤贴图 PNG</b><small>用于已有 UV 的模型或进一步后期处理</small></span>
+              <span class="export-copy"><b>浠呯毊鑲よ创鍥?PNG</b><small>鐢ㄤ簬宸叉湁 UV 鐨勬ā鍨嬫垨杩涗竴姝ュ悗鏈熷鐞?/small></span>
               <span class="export-check" data-icon="check"></span>
             </button>
             <button class="export-card" data-format="tga">
               <span class="export-icon" data-icon="fileImage"></span>
-              <span class="export-copy"><b>仅皮肤贴图 TGA</b><small>未压缩 32 位 TGA，可直接用于战雷涂装流程</small></span>
+              <span class="export-copy"><b>浠呯毊鑲よ创鍥?TGA</b><small>鏈帇缂?32 浣?TGA锛屽彲鐩存帴鐢ㄤ簬鎴橀浄娑傝娴佺▼</small></span>
               <span class="export-check" data-icon="check"></span>
             </button>
             <button class="export-card" data-format="wtpack">
               <span class="export-icon" data-icon="archive"></span>
-              <span class="export-copy"><b>战雷飞机涂装包 ZIP</b><small>含 32 位 TGA + .blk，解压到 UserSkins 文件夹即用</small></span>
+              <span class="export-copy"><b>鎴橀浄椋炴満娑傝鍖?ZIP</b><small>鍚?32 浣?TGA + .blk锛岃В鍘嬪埌 UserSkins 鏂囦欢澶瑰嵆鐢?/small></span>
               <span class="export-check" data-icon="check"></span>
             </button>
             <button class="export-card" data-format="tankpack">
               <span class="export-icon" data-icon="archive"></span>
-              <span class="export-copy"><b>战雷载具涂装包 ZIP</b><small>坦克 / 直升机 / 舰船均可导入官方 template_* 范本，也内置 ZTZ99A / M1A2T / 哈立德 I / Oplot-T</small></span>
+              <span class="export-copy"><b>鎴橀浄杞藉叿娑傝鍖?ZIP</b><small>鍧﹀厠 / 鐩村崌鏈?/ 鑸拌埞鍧囧彲瀵煎叆瀹樻柟 template_* 鑼冩湰锛屼篃鍐呯疆 ZTZ99A / M1A2T / 鍝堢珛寰?I / Oplot-T</small></span>
               <span class="export-check" data-icon="check"></span>
             </button>
           </div>
           <div class="field-row tank-template-row" id="tankTemplateRow" hidden>
-            <label for="tankTemplateSelect">载具模板</label>
+            <label for="tankTemplateSelect">杞藉叿妯℃澘</label>
             <div class="tank-template-controls">
               <select class="select" id="tankTemplateSelect">
-                <option value="auto">自动匹配当前坦克</option>
+                <option value="auto">鑷姩鍖归厤褰撳墠鍧﹀厠</option>
               </select>
-              <button class="chip-button" id="importTankTemplateBtn" type="button">导入官方范本…</button>
+              <button class="chip-button" id="importTankTemplateBtn" type="button">瀵煎叆瀹樻柟鑼冩湰鈥?/button>
             </div>
             <input type="file" id="tankTemplateInput" webkitdirectory multiple hidden />
           </div>
           <p class="tiny-note tank-template-note" id="tankTemplateNote" hidden></p>
           <div class="field-row export-filename-row">
-            <label for="exportFilename">文件名</label>
+            <label for="exportFilename">鏂囦欢鍚?/label>
             <input class="text-input" id="exportFilename" value="t34_skin" spellcheck="false" />
           </div>
           <div class="export-summary">
             <div><span>FORMAT</span><b id="exportFormatLabel">GLB</b></div>
-            <div><span>TEXTURE</span><b id="exportTextureMeta">PNG · 4096²</b></div>
+            <div><span>TEXTURE</span><b id="exportTextureMeta">PNG 路 4096虏</b></div>
             <div><span>UV ATLAS</span><b id="exportUvLabel">READY</b></div>
           </div>
           <div class="modal-progress" id="exportProgress" hidden>
             <div class="progress-track"><i id="exportProgressBar"></i></div>
-            <span id="exportProgressText">正在打包…</span>
+            <span id="exportProgressText">姝ｅ湪鎵撳寘鈥?/span>
           </div>
         </div>
         <div class="modal-foot">
-          <span class="modal-foot-note"><span data-icon="shield"></span> 导出在本机完成</span>
+          <span class="modal-foot-note"><span data-icon="shield"></span> 瀵煎嚭鍦ㄦ湰鏈哄畬鎴?/span>
           <div class="modal-actions">
-            <button class="btn btn-quiet" data-close-dialog="exportDialog">取消</button>
-            <button class="btn btn-primary" id="confirmExportBtn"><span data-icon="download"></span><span>导出文件</span></button>
+            <button class="btn btn-quiet" data-close-dialog="exportDialog">鍙栨秷</button>
+            <button class="btn btn-primary" id="confirmExportBtn"><span data-icon="download"></span><span>瀵煎嚭鏂囦欢</span></button>
           </div>
         </div>
       </div>
@@ -753,28 +759,68 @@
         <div class="modal-head">
           <div>
             <span class="eyebrow">OFFICIAL TEMPLATE</span>
-            <h2>添加官方范本？</h2>
+            <h2>娣诲姞瀹樻柟鑼冩湰锛?/h2>
           </div>
           <button class="icon-btn modal-close" data-close-dialog="templatePromptDialog" data-icon="x"></button>
         </div>
         <div class="modal-body">
-          <p class="modal-lead">模型已导入。是否添加对应的 War Thunder UserSkins 官方模板，作为载具 ZIP 导出的格式？</p>
+          <p class="modal-lead">妯″瀷宸插鍏ャ€傛槸鍚︽坊鍔犲搴旂殑 War Thunder UserSkins 瀹樻柟妯℃澘锛屼綔涓鸿浇鍏?ZIP 瀵煎嚭鐨勬牸寮忥紵</p>
           <div class="template-prompt-summary">
-            <div><span>VEHICLE</span><b id="templatePromptVehicle">—</b></div>
-            <div><span>AUTO MATCH</span><b id="templatePromptAutoName">—</b></div>
+            <div><span>VEHICLE</span><b id="templatePromptVehicle">鈥?/b></div>
+            <div><span>AUTO MATCH</span><b id="templatePromptAutoName">鈥?/b></div>
           </div>
           <div class="template-prompt-options">
             <button class="template-choice" id="templatePromptAdd" type="button">
               <span class="template-choice-icon" data-icon="archive"></span>
-              <span><b>添加官方范本</b><small>选择 UserSkins/template_* 文件夹</small></span>
+              <span><b>娣诲姞瀹樻柟鑼冩湰</b><small>閫夋嫨 UserSkins/template_* 鏂囦欢澶?/small></span>
             </button>
             <button class="template-choice" id="templatePromptAuto" type="button">
               <span class="template-choice-icon" data-icon="check"></span>
-              <span><b>使用自动匹配</b><small>之后仍可在导出面板更换</small></span>
+              <span><b>浣跨敤鑷姩鍖归厤</b><small>涔嬪悗浠嶅彲鍦ㄥ鍑洪潰鏉挎洿鎹?/small></span>
             </button>
           </div>
-          <p class="tiny-note">导入后会立即应用到下一次“战雷载具涂装包 ZIP”导出。</p>
+          <p class="tiny-note">瀵煎叆鍚庝細绔嬪嵆搴旂敤鍒颁笅涓€娆♀€滄垬闆疯浇鍏锋秱瑁呭寘 ZIP鈥濆鍑恒€?/p>
           <input type="file" id="templatePromptInput" webkitdirectory multiple hidden />
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="modal cdk-modal" id="cdkDialog">
+      <div class="modal-frame">
+        <div class="modal-head">
+          <div>
+            <span class="eyebrow">WAR THUNDER CDK</span>
+            <h2>浠庢父鎴忔枃浠舵彁鍙栨ā鍨?/h2>
+          </div>
+          <button class="icon-btn modal-close" data-close-dialog="cdkDialog" data-icon="x"></button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-lead">鍚姩 CDK / Asset Viewer锛屽湪瀹冪殑 GUI 閲岄€夋嫨杞藉叿骞跺鍑?OBJ銆侶ANGAR 鐩戝惉瀵煎嚭鐩綍锛屽嚭鐜版柊 OBJ 鍚庤嚜鍔ㄥ鍏ャ€?/p>
+          <div class="cdk-path-list">
+            <div class="cdk-path-row">
+              <span>CDK 绋嬪簭</span>
+              <code id="cdkExePath">鏈缃?/code>
+              <button class="chip-button" id="cdkChooseExe" type="button">閫夋嫨鈥?/button>
+            </div>
+            <div class="cdk-path-row">
+              <span>OBJ 瀵煎嚭鐩綍</span>
+              <code id="cdkOutputPath">鏈缃?/code>
+              <button class="chip-button" id="cdkChooseOutput" type="button">閫夋嫨鈥?/button>
+            </div>
+            <div class="cdk-path-row">
+              <span>瀹樻柟鑼冩湰锛堝彲閫夛級</span>
+              <code id="cdkTemplatePath">鏈坊鍔?/code>
+              <button class="chip-button" id="cdkChooseTemplate" type="button">閫夋嫨鈥?/button>
+            </div>
+          </div>
+          <div class="cdk-actions">
+            <button class="btn btn-primary" id="cdkLaunchBtn"><span data-icon="arrowUp"></span><span>鎵撳紑 CDK</span></button>
+            <button class="btn btn-outline" id="cdkWatchBtn"><span data-icon="eye"></span><span>寮€濮嬬洃鍚?/span></button>
+            <button class="btn btn-quiet" id="cdkManualImportBtn"><span data-icon="folderOpen"></span><span>瀵煎叆 OBJ 鏂囦欢澶?/span></button>
+          </div>
+          <p class="tiny-note" id="cdkStatusText">閫夋嫨 CDK 绋嬪簭涓庡鍑虹洰褰曞悗锛岀偣鍑烩€滃紑濮嬬洃鍚€濄€?/p>
+          <input type="file" id="cdkTemplateInput" webkitdirectory multiple hidden />
+          <input type="file" id="cdkManualInput" webkitdirectory multiple hidden />
         </div>
       </div>
     </dialog>
@@ -784,50 +830,50 @@
         <div class="modal-head">
           <div>
             <span class="eyebrow">FIELD MANUAL / 01</span>
-            <h2>工作台手册</h2>
+            <h2>宸ヤ綔鍙版墜鍐?/h2>
           </div>
           <button class="icon-btn modal-close" data-close-dialog="helpDialog" data-icon="x"></button>
         </div>
         <div class="modal-body help-body">
           <section class="help-section">
-            <h3><span>01</span>导入模型</h3>
-            <p>将 <b>STL</b>、<b>OBJ</b>、<b>GLTF</b>、<b>GLB</b> 或 <b>ZIP 模型包</b>拖入视口，或点击“导入模型”。可以直接拖入整个模型文件夹，程序会递归读取 MTL、贴图和 GLTF 所需的外部 BIN。</p>
-            <p>单材质且已有完整 UV 的模型会保留原始 UV 与贴图；普通多材质模型用 xatlas 展开新图集；超大的多材质模型保留各材质原始 UV，排入共享 4K 分区，完整导入而无需长时间重算。STL 这类没有 UV 的模型也能直接绘制。</p>
+            <h3><span>01</span>瀵煎叆妯″瀷</h3>
+            <p>灏?<b>STL</b>銆?b>OBJ</b>銆?b>GLTF</b>銆?b>GLB</b> 鎴?<b>ZIP 妯″瀷鍖?/b>鎷栧叆瑙嗗彛锛屾垨鐐瑰嚮鈥滃鍏ユā鍨嬧€濄€傚彲浠ョ洿鎺ユ嫋鍏ユ暣涓ā鍨嬫枃浠跺す锛岀▼搴忎細閫掑綊璇诲彇 MTL銆佽创鍥惧拰 GLTF 鎵€闇€鐨勫閮?BIN銆?/p>
+            <p>鍗曟潗璐ㄤ笖宸叉湁瀹屾暣 UV 鐨勬ā鍨嬩細淇濈暀鍘熷 UV 涓庤创鍥撅紱鏅€氬鏉愯川妯″瀷鐢?xatlas 灞曞紑鏂板浘闆嗭紱瓒呭ぇ鐨勫鏉愯川妯″瀷淇濈暀鍚勬潗璐ㄥ師濮?UV锛屾帓鍏ュ叡浜?4K 鍒嗗尯锛屽畬鏁村鍏ヨ€屾棤闇€闀挎椂闂撮噸绠椼€係TL 杩欑被娌℃湁 UV 鐨勬ā鍨嬩篃鑳界洿鎺ョ粯鍒躲€?/p>
           </section>
           <section class="help-section">
-            <h3><span>02</span>绘制与图层</h3>
-            <p>左键在模型表面绘制；右键旋转、中键平移、滚轮缩放。垂直旋转可翻到约 -180° 的机腹视角，低于地台时地台会自动隐藏。使用 <b>B</b> 画笔、<b>E</b> 橡皮、<b>G</b> 油漆桶、<b>I</b> 吸管、<b>T</b> 独立贴花。</p>
-            <p>笔触在完整行程结束后才写入图层，因此可以按 <b>Esc</b> 取消当前笔触。<b>Ctrl+Z</b> / <b>Ctrl+Shift+Z</b> 撤销或重做笔触与填充。</p>
+            <h3><span>02</span>缁樺埗涓庡浘灞?/h3>
+            <p>宸﹂敭鍦ㄦā鍨嬭〃闈㈢粯鍒讹紱鍙抽敭鏃嬭浆銆佷腑閿钩绉汇€佹粴杞缉鏀俱€傚瀭鐩存棆杞彲缈诲埌绾?-180掳 鐨勬満鑵硅瑙掞紝浣庝簬鍦板彴鏃跺湴鍙颁細鑷姩闅愯棌銆備娇鐢?<b>B</b> 鐢荤瑪銆?b>E</b> 姗＄毊銆?b>G</b> 娌规紗妗躲€?b>I</b> 鍚哥銆?b>T</b> 鐙珛璐磋姳銆?/p>
+            <p>绗旇Е鍦ㄥ畬鏁磋绋嬬粨鏉熷悗鎵嶅啓鍏ュ浘灞傦紝鍥犳鍙互鎸?<b>Esc</b> 鍙栨秷褰撳墠绗旇Е銆?b>Ctrl+Z</b> / <b>Ctrl+Shift+Z</b> 鎾ら攢鎴栭噸鍋氱瑪瑙︿笌濉厖銆?/p>
           </section>
           <section class="help-section">
-            <h3><span>03</span>图片素材</h3>
-            <p>在素材面板点击“导入图片”，支持透明 PNG、JPG、WebP、SVG。导入的贴花会保存到本地贴花库，关闭软件后再次打开仍会保留。选中素材后，移动鼠标让预览图与目标表面平行；在“笔触刻蚀”模式下先单击模型确定位置，再按住左键在图案上涂抹，只把笔刷刷过的区域生成为高精度刻蚀贴花；在“单击投影”模式下单击则生成完整独立贴花。Ctrl+右键旋转，Shift+右键缩放。右侧贴花尺寸滑条为 1–1000 px，也可直接输入精确数值；画笔大小仍为 1–320 px。导出时统一烘焙。</p>
-            <p>“文件”选项卡可把当前模型与全部图层保存为 <b>.hangar</b> 工程，重新打开继续编辑；也可以直接导入包含模型与贴图的 ZIP。</p>
+            <h3><span>03</span>鍥剧墖绱犳潗</h3>
+            <p>鍦ㄧ礌鏉愰潰鏉跨偣鍑烩€滃鍏ュ浘鐗団€濓紝鏀寔閫忔槑 PNG銆丣PG銆乄ebP銆丼VG銆傚鍏ョ殑璐磋姳浼氫繚瀛樺埌鏈湴璐磋姳搴擄紝鍏抽棴杞欢鍚庡啀娆℃墦寮€浠嶄細淇濈暀銆傞€変腑绱犳潗鍚庯紝绉诲姩榧犳爣璁╅瑙堝浘涓庣洰鏍囪〃闈㈠钩琛岋紱鍦ㄢ€滅瑪瑙﹀埢铓€鈥濇ā寮忎笅鍏堝崟鍑绘ā鍨嬬‘瀹氫綅缃紝鍐嶆寜浣忓乏閿湪鍥炬涓婃秱鎶癸紝鍙妸绗斿埛鍒疯繃鐨勫尯鍩熺敓鎴愪负楂樼簿搴﹀埢铓€璐磋姳锛涘湪鈥滃崟鍑绘姇褰扁€濇ā寮忎笅鍗曞嚮鍒欑敓鎴愬畬鏁寸嫭绔嬭创鑺便€侰trl+鍙抽敭鏃嬭浆锛孲hift+鍙抽敭缂╂斁銆傚彸渚ц创鑺卞昂瀵告粦鏉′负 1鈥?000 px锛屼篃鍙洿鎺ヨ緭鍏ョ簿纭暟鍊硷紱鐢荤瑪澶у皬浠嶄负 1鈥?20 px銆傚鍑烘椂缁熶竴鐑樼剻銆?/p>
+            <p>鈥滄枃浠垛€濋€夐」鍗″彲鎶婂綋鍓嶆ā鍨嬩笌鍏ㄩ儴鍥惧眰淇濆瓨涓?<b>.hangar</b> 宸ョ▼锛岄噸鏂版墦寮€缁х画缂栬緫锛涗篃鍙互鐩存帴瀵煎叆鍖呭惈妯″瀷涓庤创鍥剧殑 ZIP銆?/p>
           </section>
           <div class="shortcut-grid">
-            <div><kbd>B</kbd><span>画笔</span></div>
-            <div><kbd>E</kbd><span>橡皮</span></div>
-            <div><kbd>G</kbd><span>填充</span></div>
-            <div><kbd>I</kbd><span>吸管</span></div>
-            <div><kbd>T</kbd><span>投影贴花</span></div>
-            <div><kbd>V</kbd><span>观察 / 绘制</span></div>
-            <div><kbd>空格</kbd><span>临时旋转</span></div>
-            <div><kbd>F</kbd><span>聚焦模型</span></div>
-            <div><kbd>[</kbd><kbd>]</kbd><span>笔刷大小</span></div>
-            <div><kbd>Ctrl</kbd><kbd>Z</kbd><span>撤销</span></div>
-            <div><kbd>Ctrl</kbd><kbd>S</kbd><span>保存工程</span></div>
-            <div><kbd>Ctrl</kbd><kbd>O</kbd><span>打开工程</span></div>
-            <div><kbd>Ctrl</kbd><kbd>E</kbd><span>导出涂装</span></div>
-            <div><kbd>Esc</kbd><span>取消 / 关闭</span></div>
+            <div><kbd>B</kbd><span>鐢荤瑪</span></div>
+            <div><kbd>E</kbd><span>姗＄毊</span></div>
+            <div><kbd>G</kbd><span>濉厖</span></div>
+            <div><kbd>I</kbd><span>鍚哥</span></div>
+            <div><kbd>T</kbd><span>鎶曞奖璐磋姳</span></div>
+            <div><kbd>V</kbd><span>瑙傚療 / 缁樺埗</span></div>
+            <div><kbd>绌烘牸</kbd><span>涓存椂鏃嬭浆</span></div>
+            <div><kbd>F</kbd><span>鑱氱劍妯″瀷</span></div>
+            <div><kbd>[</kbd><kbd>]</kbd><span>绗斿埛澶у皬</span></div>
+            <div><kbd>Ctrl</kbd><kbd>Z</kbd><span>鎾ら攢</span></div>
+            <div><kbd>Ctrl</kbd><kbd>S</kbd><span>淇濆瓨宸ョ▼</span></div>
+            <div><kbd>Ctrl</kbd><kbd>O</kbd><span>鎵撳紑宸ョ▼</span></div>
+            <div><kbd>Ctrl</kbd><kbd>E</kbd><span>瀵煎嚭娑傝</span></div>
+            <div><kbd>Esc</kbd><span>鍙栨秷 / 鍏抽棴</span></div>
           </div>
           <div class="help-foot">
-            <span>兼容性：STL / OBJ+MTL / GLTF 2.0 / GLB 2.0</span>
-            <span>HANGAR WT SKIN STUDIO · v1.3.0</span>
+            <span>鍏煎鎬э細STL / OBJ+MTL / GLTF 2.0 / GLB 2.0</span>
+            <span>HANGAR WT SKIN STUDIO 路 v1.3.0</span>
           </div>
         </div>
         <div class="modal-foot">
-          <span class="modal-foot-note">快捷键只在非输入状态生效</span>
-          <div class="modal-actions"><button class="btn btn-primary" data-close-dialog="helpDialog">明白了</button></div>
+          <span class="modal-foot-note">蹇嵎閿彧鍦ㄩ潪杈撳叆鐘舵€佺敓鏁?/span>
+          <div class="modal-actions"><button class="btn btn-primary" data-close-dialog="helpDialog">鏄庣櫧浜?/button></div>
         </div>
       </div>
     </dialog>
@@ -837,12 +883,12 @@
         <div class="modal-head">
           <div>
             <span class="eyebrow">SURFACE MAP / VIEWER</span>
-            <h2>皮肤贴图与 UV</h2>
+            <h2>鐨偆璐村浘涓?UV</h2>
           </div>
           <div class="modal-head-actions">
             <div class="segmented small" id="textureViewTabs">
-              <button class="is-active" data-tex-view="skin">皮肤贴图</button>
-              <button data-tex-view="uv">UV 布局</button>
+              <button class="is-active" data-tex-view="skin">鐨偆璐村浘</button>
+              <button data-tex-view="uv">UV 甯冨眬</button>
             </div>
             <button class="icon-btn modal-close" data-close-dialog="textureDialog" data-icon="x"></button>
           </div>
@@ -853,36 +899,37 @@
               <canvas id="textureModalCanvas" width="800" height="800"></canvas>
             </div>
             <div class="texture-viewer-caption">
-              <span id="textureViewCaption">4096 × 4096 · 合成为最终皮肤贴图</span>
-              <span class="texture-tip">仅显示 UV 岛内的有效区域</span>
+              <span id="textureViewCaption">4096 脳 4096 路 鍚堟垚涓烘渶缁堢毊鑲よ创鍥?/span>
+              <span class="texture-tip">浠呮樉绀?UV 宀涘唴鐨勬湁鏁堝尯鍩?/span>
             </div>
           </div>
           <aside class="texture-meta-panel">
-            <div class="meta-block"><span class="eyebrow">ATLAS</span><b id="texMetaSize">4096 × 4096</b><small id="texMetaCharts">— 个 UV 岛</small></div>
-            <div class="meta-block"><span class="eyebrow">SOURCE</span><b id="texMetaSource">—</b><small id="texMetaUvNote">导入模型后显示 UV 信息</small></div>
-            <div class="meta-block"><span class="eyebrow">LAYERS</span><b id="texMetaLayers">2</b><small>已合成到贴图</small></div>
+            <div class="meta-block"><span class="eyebrow">ATLAS</span><b id="texMetaSize">4096 脳 4096</b><small id="texMetaCharts">鈥?涓?UV 宀?/small></div>
+            <div class="meta-block"><span class="eyebrow">SOURCE</span><b id="texMetaSource">鈥?/b><small id="texMetaUvNote">瀵煎叆妯″瀷鍚庢樉绀?UV 淇℃伅</small></div>
+            <div class="meta-block"><span class="eyebrow">LAYERS</span><b id="texMetaLayers">2</b><small>宸插悎鎴愬埌璐村浘</small></div>
             <div class="texture-legend">
-              <span><i class="legend-fill"></i>UV 有效区域</span>
-              <span><i class="legend-line"></i>UV 岛边界</span>
+              <span><i class="legend-fill"></i>UV 鏈夋晥鍖哄煙</span>
+              <span><i class="legend-line"></i>UV 宀涜竟鐣?/span>
             </div>
-            <button class="btn btn-outline btn-wide" id="textureSaveBtn"><span data-icon="download"></span><span>保存 PNG 贴图</span></button>
-            <button class="btn btn-outline btn-wide" id="textureSaveTgaBtn"><span data-icon="download"></span><span>保存 TGA 贴图</span></button>
-            <p class="tiny-note">TGA 为未压缩 32 位，可直接用于战雷涂装流程。贴图坐标已针对模型重新生成，直接在模型上绘制会实时同步到这张贴图。</p>
+            <button class="btn btn-outline btn-wide" id="textureSaveBtn"><span data-icon="download"></span><span>淇濆瓨 PNG 璐村浘</span></button>
+            <button class="btn btn-outline btn-wide" id="textureSaveTgaBtn"><span data-icon="download"></span><span>淇濆瓨 TGA 璐村浘</span></button>
+            <p class="tiny-note">TGA 涓烘湭鍘嬬缉 32 浣嶏紝鍙洿鎺ョ敤浜庢垬闆锋秱瑁呮祦绋嬨€傝创鍥惧潗鏍囧凡閽堝妯″瀷閲嶆柊鐢熸垚锛岀洿鎺ュ湪妯″瀷涓婄粯鍒朵細瀹炴椂鍚屾鍒拌繖寮犺创鍥俱€?/p>
           </aside>
         </div>
         <div class="modal-foot">
-          <span class="modal-foot-note"><span data-icon="info"></span> 贴图编辑完成后，请使用“导出涂装”同时导出模型与贴图</span>
-          <div class="modal-actions"><button class="btn btn-quiet" data-close-dialog="textureDialog">关闭</button></div>
+          <span class="modal-foot-note"><span data-icon="info"></span> 璐村浘缂栬緫瀹屾垚鍚庯紝璇蜂娇鐢ㄢ€滃鍑烘秱瑁呪€濆悓鏃跺鍑烘ā鍨嬩笌璐村浘</span>
+          <div class="modal-actions"><button class="btn btn-quiet" data-close-dialog="textureDialog">鍏抽棴</button></div>
         </div>
       </div>
     </dialog>
 
     <div class="context-menu" id="layerContextMenu" hidden>
-      <button data-layer-action="rename">重命名</button>
-      <button data-layer-action="duplicate">复制图层</button>
-      <button data-layer-action="delete">删除图层</button>
+      <button data-layer-action="rename">閲嶅懡鍚?/button>
+      <button data-layer-action="duplicate">澶嶅埗鍥惧眰</button>
+      <button data-layer-action="delete">鍒犻櫎鍥惧眰</button>
     </div>
 
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
+

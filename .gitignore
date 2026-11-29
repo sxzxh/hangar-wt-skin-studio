@@ -15,3 +15,4 @@ docs-preview-tmp.png
 *.blockmap
 Thumbs.db
 .DS_Store
+cdk-test/

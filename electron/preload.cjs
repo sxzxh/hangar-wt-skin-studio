@@ -18,4 +18,18 @@ contextBridge.exposeInMainWorld('desktop', {
     save: (asset) => ipcRenderer.invoke('hangar:assets-save', asset),
     remove: (id) => ipcRenderer.invoke('hangar:assets-delete', id),
   },
+  cdk: {
+    getSettings: () => ipcRenderer.invoke('hangar:cdk-settings-get'),
+    chooseExecutable: () => ipcRenderer.invoke('hangar:cdk-choose-exe'),
+    chooseOutput: () => ipcRenderer.invoke('hangar:cdk-choose-output'),
+    launch: (executable) => ipcRenderer.invoke('hangar:cdk-launch', executable),
+    startWatch: (outputDir) => ipcRenderer.invoke('hangar:cdk-watch-start', outputDir),
+    stopWatch: () => ipcRenderer.invoke('hangar:cdk-watch-stop'),
+    readBundle: (objPath) => ipcRenderer.invoke('hangar:cdk-read-bundle', objPath),
+    onObjDetected: (callback) => {
+      const listener = (_event, objPath) => callback(objPath);
+      ipcRenderer.on('hangar:cdk-obj', listener);
+      return () => ipcRenderer.removeListener('hangar:cdk-obj', listener);
+    },
+  },
 });

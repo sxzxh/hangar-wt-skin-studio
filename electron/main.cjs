@@ -1,8 +1,10 @@
 'use strict';
 
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
+const { spawn } = require('node:child_process');
 const http = require('node:http');
 const fs = require('node:fs');
+const fsp = require('node:fs/promises');
 const path = require('node:path');
 
 const DIST_ROOT = path.join(__dirname, '..', 'dist');
@@ -321,6 +323,136 @@ async function createWindow() {
   await mainWindow.loadURL(url);
 }
 
+const CDK_SETTINGS_NAME = 'cdk-settings.json';
+const CDK_BUNDLE_EXTENSIONS = new Set([
+  '.obj',
+  '.mtl',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+  '.tga',
+  '.bmp',
+  '.svg',
+]);
+let cdkWatchTimer = null;
+let cdkNotifyTimer = null;
+let cdkKnownObjs = new Set();
+
+function cdkSettingsPath() {
+  return path.join(app.getPath('userData'), CDK_SETTINGS_NAME);
+}
+
+async function loadCdkSettings() {
+  try {
+    const raw = await fsp.readFile(cdkSettingsPath(), 'utf8');
+    const parsed = JSON.parse(raw);
+    return {
+      executable: typeof parsed.executable === 'string' ? parsed.executable : '',
+      outputDir: typeof parsed.outputDir === 'string' ? parsed.outputDir : '',
+    };
+  } catch {
+    return { executable: '', outputDir: '' };
+  }
+}
+
+async function saveCdkSettings(next) {
+  const current = await loadCdkSettings();
+  const merged = {
+    executable:
+      typeof next?.executable === 'string' ? next.executable : current.executable,
+    outputDir:
+      typeof next?.outputDir === 'string' ? next.outputDir : current.outputDir,
+  };
+  await fsp.mkdir(path.dirname(cdkSettingsPath()), { recursive: true });
+  await fsp.writeFile(cdkSettingsPath(), JSON.stringify(merged, null, 2), 'utf8');
+  return merged;
+}
+
+async function scanObjTree(root, depth = 0, out = []) {
+  if (depth > 5 || out.length >= 300) return out;
+  let entries = [];
+  try {
+    entries = await fsp.readdir(root, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const entry of entries) {
+    if (out.length >= 300) break;
+    const full = path.join(root, entry.name);
+    if (entry.isDirectory()) {
+      await scanObjTree(full, depth + 1, out);
+    } else if (entry.isFile() && /\.obj$/i.test(entry.name)) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+async function collectCdkBundle(root, selectedObj) {
+  const files = [];
+  const walk = async (dir, depth) => {
+    if (depth > 5 || files.length >= 300) return;
+    let entries = [];
+    try {
+      entries = await fsp.readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (files.length >= 300) break;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        await walk(full, depth + 1);
+        continue;
+      }
+      if (!entry.isFile()) continue;
+      const ext = path.extname(entry.name).toLowerCase();
+      const isSelected = path.resolve(full) === path.resolve(selectedObj);
+      if (ext === '.obj' && !isSelected) continue;
+      if (!isSelected && !CDK_BUNDLE_EXTENSIONS.has(ext)) continue;
+      const stat = await fsp.stat(full).catch(() => null);
+      if (!stat || stat.size > 256 * 1024 * 1024) continue;
+      files.push({
+        name: entry.name,
+        relativePath: path.relative(root, full),
+        data: new Uint8Array(await fsp.readFile(full)),
+      });
+    }
+  };
+  await walk(root, 0);
+  return files;
+}
+
+function stopCdkWatch() {
+  if (cdkWatchTimer) clearInterval(cdkWatchTimer);
+  if (cdkNotifyTimer) clearTimeout(cdkNotifyTimer);
+  cdkWatchTimer = null;
+  cdkNotifyTimer = null;
+  cdkKnownObjs = new Set();
+}
+
+async function startCdkWatch(outputDir) {
+  stopCdkWatch();
+  const stat = await fsp.stat(outputDir).catch(() => null);
+  if (!stat?.isDirectory()) throw new Error('CDK 导出目录不存在');
+  const initial = await scanObjTree(outputDir);
+  cdkKnownObjs = new Set(initial.map((file) => path.resolve(file)));
+  cdkWatchTimer = setInterval(async () => {
+    const current = await scanObjTree(outputDir);
+    const fresh = current.filter((file) => !cdkKnownObjs.has(path.resolve(file)));
+    for (const file of fresh) cdkKnownObjs.add(path.resolve(file));
+    if (!fresh.length || !mainWindow || mainWindow.isDestroyed()) return;
+    if (cdkNotifyTimer) clearTimeout(cdkNotifyTimer);
+    cdkNotifyTimer = setTimeout(() => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('hangar:cdk-obj', fresh[fresh.length - 1]);
+      }
+    }, 1200);
+  }, 2000);
+  return { watching: true, known: initial.length };
+}
+
 function registerIpc() {
   ipcMain.handle('hangar:quit-app', () => {
     if (!mainWindow || mainWindow.isDestroyed()) {
@@ -392,6 +524,92 @@ function registerIpc() {
     }
   });
 
+  ipcMain.handle('hangar:cdk-settings-get', async () => {
+    return { ok: true, settings: await loadCdkSettings() };
+  });
+
+  ipcMain.handle('hangar:cdk-settings-save', async (_event, settings = {}) => {
+    try {
+      return { ok: true, settings: await saveCdkSettings(settings) };
+    } catch (error) {
+      return { ok: false, error: error.message || String(error) };
+    }
+  });
+
+  ipcMain.handle('hangar:cdk-choose-exe', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: '选择 War Thunder CDK / Asset Viewer',
+      properties: ['openFile'],
+      filters: [
+        { name: 'Windows 程序', extensions: ['exe', 'bat', 'cmd'] },
+        { name: '所有文件', extensions: ['*'] },
+      ],
+    });
+    if (result.canceled || !result.filePaths[0]) return { ok: false, canceled: true };
+    const settings = await saveCdkSettings({ executable: result.filePaths[0] });
+    return { ok: true, settings };
+  });
+
+  ipcMain.handle('hangar:cdk-choose-output', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: '选择 CDK 的 OBJ 导出目录',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (result.canceled || !result.filePaths[0]) return { ok: false, canceled: true };
+    const settings = await saveCdkSettings({ outputDir: result.filePaths[0] });
+    return { ok: true, settings };
+  });
+
+  ipcMain.handle('hangar:cdk-launch', async (_event, executable = '') => {
+    try {
+      const target = String(executable || (await loadCdkSettings()).executable || '');
+      const stat = await fsp.stat(target).catch(() => null);
+      if (!stat?.isFile()) throw new Error('请先设置 CDK / Asset Viewer 程序路径');
+      const child = spawn(target, [], {
+        cwd: path.dirname(target),
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: false,
+      });
+      child.unref();
+      return { ok: true, pid: child.pid };
+    } catch (error) {
+      return { ok: false, error: error.message || String(error) };
+    }
+  });
+
+  ipcMain.handle('hangar:cdk-watch-start', async (_event, outputDir = '') => {
+    try {
+      const target = String(outputDir || (await loadCdkSettings()).outputDir || '');
+      if (!target) throw new Error('请先选择 CDK 导出目录');
+      await saveCdkSettings({ outputDir: target });
+      const result = await startCdkWatch(target);
+      return { ok: true, ...result };
+    } catch (error) {
+      return { ok: false, error: error.message || String(error) };
+    }
+  });
+
+  ipcMain.handle('hangar:cdk-watch-stop', () => {
+    stopCdkWatch();
+    return { ok: true };
+  });
+
+  ipcMain.handle('hangar:cdk-read-bundle', async (_event, objPath = '') => {
+    try {
+      const target = path.resolve(String(objPath));
+      const stat = await fsp.stat(target).catch(() => null);
+      if (!stat?.isFile() || !/\.obj$/i.test(target)) {
+        throw new Error('没有找到 CDK 导出的 OBJ');
+      }
+      const files = await collectCdkBundle(path.dirname(target), target);
+      if (!files.length) throw new Error('OBJ 目录中没有可导入文件');
+      return { ok: true, root: path.dirname(target), files };
+    } catch (error) {
+      return { ok: false, error: error.message || String(error) };
+    }
+  });
+
   ipcMain.handle('hangar:app-info', () => ({
     version: app.getVersion(),
     name: app.getName(),
@@ -437,11 +655,13 @@ if (!singleInstanceLock) {
   });
 
   app.on('window-all-closed', () => {
+    stopCdkWatch();
     stopStaticServer();
     if (process.platform !== 'darwin') app.quit();
   });
 
   app.on('before-quit', () => {
+    stopCdkWatch();
     stopStaticServer();
   });
 }
