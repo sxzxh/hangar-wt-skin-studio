@@ -859,7 +859,7 @@ class WarpaintApp {
         if (this.el.importModeNote) {
           this.el.importModeNote.textContent =
             this.state.importMode === 'body'
-              ? '机体贴图模式面向飞机：使用主材质及原始 UV/贴图，排除座舱内饰、座椅、武器等。检测到坦克/装甲车辆时自动改用完整模型，保留车体、炮塔、火炮、履带和轮组。'
+              ? '机体贴图模式面向飞机：使用主材质及原始 UV/贴图，排除座舱内饰、座椅、武器等。检测到坦克、直升机或舰船时自动改用完整模型，保留全部载具部件。'
               : '完整模型模式会把所有材质打包进一张共享贴图，适合需要保留座舱、座椅、武器等全部部件的场景。';
         }
         this.saveSettingsSoon();
@@ -1820,7 +1820,7 @@ class WarpaintApp {
         png: 'PNG',
         tga: 'TGA',
         wtpack: 'WT SKIN',
-        tankpack: 'WT TANK',
+        tankpack: 'WT VEHICLE',
       };
       this.el.exportFormatLabel.textContent = labels[this.state.exportFormat] || 'GLB';
       if (this.el.exportTextureMeta) {
@@ -1861,7 +1861,7 @@ class WarpaintApp {
         this.addCustomTankTemplateOption(profile);
         this.updateTankTemplateUI();
         this.toasts.success(
-          `已导入官方模板：${profile.folder} · ${profile.setCount} 个材质`,
+          `已导入官方载具范本：${profile.folder} · ${profile.setCount} 个材质`,
           4200,
         );
       } catch (error) {
@@ -1938,7 +1938,7 @@ class WarpaintApp {
     );
     this.el.tankTemplateNote.textContent = selected
       ? `使用官方模板 ${selected.label} · ${selected.blkName}`
-      : '自动按当前坦克材质匹配；也可以在下方下拉中选择其他官方模板，或导入 UserSkins 里的 template_* 文件夹。';
+      : '自动按当前载具材质匹配；也可以在下方下拉中选择内置模板，或导入 UserSkins 里的 template_* 文件夹。';
   }
 
   bindDialogs() {
@@ -2038,7 +2038,11 @@ class WarpaintApp {
             ? ' · 机体贴图模式'
             : model.stats?.vehicleKind === 'tank'
               ? ' · 坦克完整部件'
-              : ''
+              : model.stats?.vehicleKind === 'helicopter'
+                ? ' · 直升机完整部件'
+                : model.stats?.vehicleKind === 'ship'
+                  ? ' · 舰船完整部件'
+                  : ''
         }。`,
         4000,
       );
@@ -2065,6 +2069,26 @@ class WarpaintApp {
         if (this.el.importModeNote) {
           this.el.importModeNote.textContent =
             '检测到坦克/装甲车辆：已自动使用完整模型，保留炮塔、火炮、履带、轮组等全部部件。';
+        }
+      } else if (model.stats?.vehicleKind === 'helicopter') {
+        this.toasts.show(
+          '检测到直升机：已自动保留机身、旋翼、尾桨、武器和挂架等全部部件，不执行飞机座舱提取。',
+          'info',
+          6500,
+        );
+        if (this.el.importModeNote) {
+          this.el.importModeNote.textContent =
+            '检测到直升机：已自动使用完整模型，保留旋翼、尾桨、武器等全部部件。';
+        }
+      } else if (model.stats?.vehicleKind === 'ship') {
+        this.toasts.show(
+          '检测到舰船：已自动保留船体、上层建筑、甲板、炮塔和武器等全部部件，不执行飞机座舱提取。',
+          'info',
+          6500,
+        );
+        if (this.el.importModeNote) {
+          this.el.importModeNote.textContent =
+            '检测到舰船：已自动使用完整模型，保留船体、上层建筑、甲板、炮塔等全部部件。';
         }
       }
       if (model.stats?.uvFallback) {
@@ -2450,7 +2474,7 @@ class WarpaintApp {
     if (!model) return;
     if (this.el.workspaceEmpty) this.el.workspaceEmpty.hidden = true;
     const stats = model.stats;
-    if (stats.vehicleKind === 'tank' && stats.tankTextures?.length) {
+    if (stats.tankTextures?.length && !stats.bodyOnly) {
       this.state.exportFormat = 'tankpack';
     } else if (this.state.exportFormat === 'tankpack') {
       this.state.exportFormat = 'glb';
@@ -4506,19 +4530,18 @@ class WarpaintApp {
       return;
     }
     const stats = this.state.modelData.stats || {};
-    const isTank = stats.vehicleKind === 'tank';
-    const canTankPack = isTank && Boolean(stats.tankTextures?.length);
-    if (isTank && canTankPack && format === 'wtpack') {
-      format = 'tankpack';
+    const canVehiclePack =
+      Boolean(stats.tankTextures?.length) && !stats.bodyOnly;
+    if (canVehiclePack && format === 'wtpack') format = 'tankpack';
+    if (!canVehiclePack && format === 'tankpack') {
+      format = stats.bodyOnly ? 'wtpack' : 'glb';
     }
-    if (!isTank && format === 'tankpack') format = 'wtpack';
-    if (!canTankPack && format === 'tankpack') format = 'glb';
     if (['glb', 'obj', 'png', 'tga', 'wtpack', 'tankpack'].includes(format)) {
       this.state.exportFormat = format;
     }
     $$('.export-card', this.el.exportOptions).forEach((card) => {
-      if (card.dataset.format === 'tankpack') card.hidden = !canTankPack;
-      if (card.dataset.format === 'wtpack') card.hidden = isTank;
+      if (card.dataset.format === 'tankpack') card.hidden = !canVehiclePack;
+      if (card.dataset.format === 'wtpack') card.hidden = !stats.bodyOnly;
     });
     this.painter?.hideCursor();
     this.resetExportDialog();
@@ -4535,7 +4558,7 @@ class WarpaintApp {
         png: 'PNG',
         tga: 'TGA',
         wtpack: 'WT SKIN',
-        tankpack: 'WT TANK',
+        tankpack: 'WT VEHICLE',
       }[this.state.exportFormat] || 'GLB';
     if (this.el.exportTextureMeta) {
       this.el.exportTextureMeta.textContent =
@@ -4571,13 +4594,12 @@ class WarpaintApp {
   async confirmExport() {
     if (this.state.exporting || !this.state.layers || !this.viewer?.mesh) return;
     if (this.state.exportFormat === 'tankpack') {
-      if (this.state.modelData?.stats?.vehicleKind !== 'tank') {
-        this.toasts.error('坦克涂装包只能用于坦克/装甲车辆，请先导入坦克模型。', 5500);
-        return;
-      }
-      if (!this.state.modelData?.stats?.tankTextures?.length) {
+      if (
+        !this.state.modelData?.stats?.tankTextures?.length ||
+        this.state.modelData?.stats?.bodyOnly
+      ) {
         this.toasts.error(
-          '当前坦克没有保留原始材质分块，无法拆分多张贴图；请重新导入坦克模型后再导出。',
+          '载具涂装包需要完整多材质模型和原始材质分块；请用完整模型重新导入后再导出。',
           6500,
         );
         return;
@@ -4585,9 +4607,7 @@ class WarpaintApp {
     }
     if (this.state.exportFormat === 'wtpack' && !this.state.modelData?.stats?.bodyOnly) {
       this.toasts.error(
-        this.state.modelData?.stats?.vehicleKind === 'tank'
-          ? '战雷涂装包目前面向飞机机体贴图，坦克/装甲车辆请使用 PNG / TGA / GLB / OBJ 完整导出。'
-          : '战雷涂装包需要“机体贴图”导入模式，请重新以机体模式导入飞机。',
+        '飞机涂装包需要“机体贴图”导入模式；请重新以机体模式导入飞机。',
         6500,
       );
       return;

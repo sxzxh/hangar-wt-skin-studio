@@ -598,8 +598,18 @@ function detectVehicleKind(source, meta = {}) {
     /(?:^|[^a-z])(turret|tracks?|treads?|roadwheels?|sprocket|idler|chassis|hull|suspension|panzer)(?=[^a-z]|$)|坦克|履带|炮塔|车体|底盘/gi;
   const aircraftPattern =
     /(?:^|[^a-z])(wings?|fuselage|tail|stabilizer|rudder|aileron|flaps?|canopy|cockpit|airframe|propeller|jet|missile|pylon)(?=[^a-z]|$)|机翼|机身|尾翼|座舱|导弹|挂架|进气道/gi;
+  const helicopterPattern =
+    /(rotor|rotorhead|rotors|helicopter|chopper|tailboom|旋翼|直升机|尾桨|主旋翼|桨毂)/gi;
+  const shipPattern =
+    /(?:^|[^a-z])(warship|destroyer|cruiser|battleship|carrier|frigate|submarine|naval|deck|funnel|superstructure|barbette|magazine|bulkhead|舰船|军舰|驱逐舰|巡洋舰|战列舰|航空母舰|舰桥|甲板|船体|螺旋桨|炮座|弹药库)/gi;
   const tankScore = (text.match(tankPattern) || []).length;
   const aircraftScore = (text.match(aircraftPattern) || []).length;
+  const helicopterScore = (text.match(helicopterPattern) || []).length;
+  const shipScore = (text.match(shipPattern) || []).length;
+  if (helicopterScore > 0) return 'helicopter';
+  if (shipScore > 0 && (shipScore >= 2 || /舰|naval|ship|destroyer|cruiser|battleship|carrier|frigate|submarine/i.test(text))) {
+    return 'ship';
+  }
   if (tankScore && !aircraftScore) return 'tank';
   if (aircraftScore && !tankScore) return 'aircraft';
   if (tankScore > aircraftScore * 2) return 'tank';
@@ -1685,7 +1695,9 @@ async function buildModelFromScene(scene, meta, options = {}) {
   const sourceSkinTextureName = largestMaterialTextureName(source);
   const vehicleKind = detectVehicleKind(source, meta);
   const bodyOnlyRequested = Boolean(options.bodyOnly);
-  const applyBodyOnly = bodyOnlyRequested && vehicleKind !== 'tank';
+  const fullVehicleKind =
+    vehicleKind === 'tank' || vehicleKind === 'helicopter' || vehicleKind === 'ship';
+  const applyBodyOnly = bodyOnlyRequested && !fullVehicleKind;
   let bodyOnlyInfo = null;
   if (applyBodyOnly) {
     const extracted = extractBodyOnlySource(source);
@@ -1708,13 +1720,30 @@ async function buildModelFromScene(scene, meta, options = {}) {
       '坦克/装甲车辆',
       '保留车体、炮塔、火炮、履带等全部部件',
     );
+  } else if (vehicleKind === 'helicopter') {
+    report(
+      options,
+      14,
+      '直升机',
+      '保留机身、旋翼、尾桨、武器等全部部件',
+    );
+  } else if (vehicleKind === 'ship') {
+    report(
+      options,
+      14,
+      '舰船',
+      '保留船体、上层建筑、炮塔、甲板等全部部件',
+    );
   }
   report(options, 17, '焊接拓扑', `${source.faceCount.toLocaleString()} 个三角面`);
   const welded = weldVertices(source.positions, source.faceCount);
   const faceData = computeFaceData(welded, source.faceCount);
   const incidence = buildIncidence(welded.faceVertices, welded.vertexCount, source.faceCount);
   const preserveUvs = canPreserveOriginalUvs(source);
-  const useMaterialTiles = !preserveUvs && canUseMaterialTilePath(source);
+  const forceVehicleTiles =
+    fullVehicleKind && source.materials.length > 1 && source.sourceHasAllUvs;
+  const useMaterialTiles =
+    !preserveUvs && (canUseMaterialTilePath(source) || forceVehicleTiles);
   let finals = null;
   let bakeTriangles = null;
   let baked = null;

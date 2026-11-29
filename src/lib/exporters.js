@@ -482,7 +482,7 @@ export async function exportTankSkinPack({
   onProgress = () => {},
 }) {
   if (!tankTextures.length) {
-    throw new Error('当前坦克没有可用的原始材质分块，请使用完整模型重新导入');
+    throw new Error('当前载具没有可用的原始材质分块，请使用完整模型重新导入');
   }
   const atlas = layerStack?.compositeCanvas;
   if (!atlas) throw new Error('缺少合成贴图');
@@ -523,7 +523,7 @@ export async function exportTankSkinPack({
     }
     if (!plan.size) {
       if (profile?.custom || (templateId && templateId !== 'auto')) {
-        throw new Error('所选的官方模板与当前坦克的材质名不匹配');
+        throw new Error('所选的官方模板与当前载具的材质名不匹配');
       }
       profile = null;
     }
@@ -545,12 +545,12 @@ export async function exportTankSkinPack({
     }
   }
   if (!plan.size) {
-    throw new Error('没有找到可导出的坦克漫反射材质');
+    throw new Error('没有找到可导出的载具漫反射材质');
   }
   const folder = profile?.folder || base;
   const blkName = profile?.blkName || `${base}.blk`;
   const textureCount = plan.size + (profile?.shared ? 1 : 0);
-  onProgress(4, `整理 ${textureCount} 个坦克材质…`);
+  onProgress(4, `整理 ${textureCount} 个载具材质…`);
   const zip = new JSZip();
   const blkEntries = [];
   const sharedEntry = profile?.shared
@@ -646,16 +646,16 @@ export async function exportTankSkinPack({
     );
     onProgress(
       8 + (index / plan.size) * 60,
-      `编码坦克贴图 ${index}/${plan.size}：${outputName}.tga`,
+      `编码载具贴图 ${index}/${plan.size}：${outputName}.tga`,
     );
   }
   if (profile?.shared && profile.sharedLast) blkEntries.push(sharedEntry);
   const blk = ['name:t="user"', '', blkEntries.join('\n\n'), ''].join('\n');
   const readme = [
-    'HANGAR TANK SKIN PACK',
+    'HANGAR VEHICLE SKIN PACK',
     '',
     `1. 将整个「${folder}」文件夹解压到 War Thunder/UserSkins/。`,
-    '2. 进入机库 → 涂装 → 自定义，选择该坦克涂装。',
+    '2. 进入机库 → 涂装 → 自定义，选择该载具涂装。',
     '3. 本包按原材质拆分多张 32 位 TGA，并附带同名 .blk。',
     '4. 如果游戏内未刷新，退出并重新进入机库。',
     '',
@@ -665,7 +665,7 @@ export async function exportTankSkinPack({
   ].join('\n');
   zip.file(`${folder}/${blkName}`, blk);
   if (!profile) zip.file(`${folder}/README.txt`, readme);
-  onProgress(78, '打包坦克 UserSkins 涂装包…');
+  onProgress(78, '打包载具 UserSkins 涂装包…');
   const blob = await zip.generateAsync({
     type: 'blob',
     compression: 'STORE',

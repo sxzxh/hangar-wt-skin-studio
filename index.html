@@ -313,7 +313,7 @@
             <div class="field-row">
               <label for="importModeSelect">导入模式</label>
               <select class="select" id="importModeSelect">
-                <option value="body">机体贴图（飞机；坦克自动完整）</option>
+                <option value="body">机体贴图（飞机；坦克/直升机/舰船自动完整）</option>
                 <option value="full">完整模型（全部材质打包）</option>
               </select>
             </div>
@@ -680,7 +680,7 @@
           <button class="icon-btn modal-close" data-close-dialog="exportDialog" data-icon="x"></button>
         </div>
         <div class="modal-body">
-          <p class="modal-lead">把你的图层合成为一张 4096 × 4096 皮肤贴图，并附带完成 UV 处理的模型。</p>
+          <p class="modal-lead">把你的图层合成为最终皮肤贴图，并按所选格式打包模型或战雷载具模板。</p>
           <div class="export-options" id="exportOptions">
             <button class="export-card is-selected" data-format="glb">
               <span class="export-icon" data-icon="box"></span>
@@ -709,12 +709,12 @@
             </button>
             <button class="export-card" data-format="tankpack">
               <span class="export-icon" data-icon="archive"></span>
-              <span class="export-copy"><b>战雷坦克涂装包 ZIP</b><small>内置 ZTZ99A / M1A2T / 哈立德 I / Oplot-T 模板，也可导入官方 template_* 范本</small></span>
+              <span class="export-copy"><b>战雷载具涂装包 ZIP</b><small>坦克 / 直升机 / 舰船均可导入官方 template_* 范本，也内置 ZTZ99A / M1A2T / 哈立德 I / Oplot-T</small></span>
               <span class="export-check" data-icon="check"></span>
             </button>
           </div>
           <div class="field-row tank-template-row" id="tankTemplateRow" hidden>
-            <label for="tankTemplateSelect">坦克模板</label>
+            <label for="tankTemplateSelect">载具模板</label>
             <div class="tank-template-controls">
               <select class="select" id="tankTemplateSelect">
                 <option value="auto">自动匹配当前坦克</option>
