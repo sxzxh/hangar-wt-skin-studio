@@ -465,6 +465,7 @@ async function runExtractorCommand(settings, vehicle) {
   if (!gameDir) throw new Error('请先选择战雷游戏目录');
   if (!outputDir) throw new Error('请先选择模型输出目录');
   if (!vehicle) throw new Error('请先导入官方范本以确定载具');
+  await fsp.mkdir(outputDir, { recursive: true });
   const isScript = /\.(bat|cmd)$/i.test(executable);
   if (!template && !isScript) throw new Error('请填写提取工具命令模板');
   const command = isScript
@@ -566,6 +567,7 @@ function stopCdkWatch() {
 
 async function startCdkWatch(outputDir) {
   stopCdkWatch();
+  await fsp.mkdir(outputDir, { recursive: true });
   const stat = await fsp.stat(outputDir).catch(() => null);
   if (!stat?.isDirectory()) throw new Error('CDK 导出目录不存在');
   const initial = await scanObjTree(outputDir);
