@@ -748,6 +748,37 @@
       </div>
     </dialog>
 
+    <dialog class="modal template-prompt-modal" id="templatePromptDialog">
+      <div class="modal-frame">
+        <div class="modal-head">
+          <div>
+            <span class="eyebrow">OFFICIAL TEMPLATE</span>
+            <h2>添加官方范本？</h2>
+          </div>
+          <button class="icon-btn modal-close" data-close-dialog="templatePromptDialog" data-icon="x"></button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-lead">模型已导入。是否添加对应的 War Thunder UserSkins 官方模板，作为载具 ZIP 导出的格式？</p>
+          <div class="template-prompt-summary">
+            <div><span>VEHICLE</span><b id="templatePromptVehicle">—</b></div>
+            <div><span>AUTO MATCH</span><b id="templatePromptAutoName">—</b></div>
+          </div>
+          <div class="template-prompt-options">
+            <button class="template-choice" id="templatePromptAdd" type="button">
+              <span class="template-choice-icon" data-icon="archive"></span>
+              <span><b>添加官方范本</b><small>选择 UserSkins/template_* 文件夹</small></span>
+            </button>
+            <button class="template-choice" id="templatePromptAuto" type="button">
+              <span class="template-choice-icon" data-icon="check"></span>
+              <span><b>使用自动匹配</b><small>之后仍可在导出面板更换</small></span>
+            </button>
+          </div>
+          <p class="tiny-note">导入后会立即应用到下一次“战雷载具涂装包 ZIP”导出。</p>
+          <input type="file" id="templatePromptInput" webkitdirectory multiple hidden />
+        </div>
+      </div>
+    </dialog>
+
     <dialog class="modal help-modal" id="helpDialog">
       <div class="modal-frame">
         <div class="modal-head">

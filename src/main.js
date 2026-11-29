@@ -42,6 +42,7 @@ import {
   exportTga,
   exportTexture,
   listTankTemplates,
+  resolveTankTemplateProfile,
 } from './lib/exporters.js';
 import { parseTankTemplateFiles } from './lib/tank-templates.js';
 
@@ -391,6 +392,12 @@ const IDS = {
   tankTemplateNote: 'tankTemplateNote',
   importTankTemplateBtn: 'importTankTemplateBtn',
   tankTemplateInput: 'tankTemplateInput',
+  templatePromptDialog: 'templatePromptDialog',
+  templatePromptVehicle: 'templatePromptVehicle',
+  templatePromptAutoName: 'templatePromptAutoName',
+  templatePromptAdd: 'templatePromptAdd',
+  templatePromptAuto: 'templatePromptAuto',
+  templatePromptInput: 'templatePromptInput',
   exportUvLabel: 'exportUvLabel',
   exportProgress: 'exportProgress',
   exportProgressBar: 'exportProgressBar',
@@ -1853,26 +1860,70 @@ class WarpaintApp {
       const input = this.el.tankTemplateInput;
       const files = [...(input.files || [])];
       input.value = '';
+      if (files.length) await this.importTankTemplateFiles(files);
+    });
+    this.el.templatePromptAdd?.addEventListener('click', () => {
+      this.el.templatePromptInput?.click();
+    });
+    this.el.templatePromptAuto?.addEventListener('click', () => {
+      closeDialog(this.el.templatePromptDialog);
+    });
+    this.el.templatePromptInput?.addEventListener('change', async () => {
+      const input = this.el.templatePromptInput;
+      const files = [...(input.files || [])];
+      input.value = '';
       if (!files.length) return;
-      try {
-        const profile = await parseTankTemplateFiles(files);
-        this.state.tankTemplateProfile = profile;
-        this.state.tankTemplateId = 'custom';
-        this.addCustomTankTemplateOption(profile);
-        this.updateTankTemplateUI();
-        this.toasts.success(
-          `已导入官方载具范本：${profile.folder} · ${profile.setCount} 个材质`,
-          4200,
-        );
-      } catch (error) {
-        console.error('[HANGAR] Tank template import failed:', error);
-        this.toasts.error(`模板导入失败：${error.message || error}`, 6000);
-      }
+      const imported = await this.importTankTemplateFiles(files);
+      if (imported) closeDialog(this.el.templatePromptDialog);
     });
     this.el.confirmExportBtn.addEventListener('click', () => this.confirmExport());
     this.el.exportFilename.addEventListener('input', () => {
       this.state.lastExportBase = this.el.exportFilename.value;
     });
+  }
+
+  async importTankTemplateFiles(files) {
+    try {
+      const profile = await parseTankTemplateFiles(files);
+      this.state.tankTemplateProfile = profile;
+      this.state.tankTemplateId = 'custom';
+      this.addCustomTankTemplateOption(profile);
+      this.updateTankTemplateUI();
+      this.toasts.success(
+        `已添加官方载具范本：${profile.folder} · ${profile.setCount} 个材质`,
+        4200,
+      );
+      return true;
+    } catch (error) {
+      console.error('[HANGAR] Tank template import failed:', error);
+      this.toasts.error(`模板导入失败：${error.message || error}`, 6000);
+      return false;
+    }
+  }
+
+  offerTankTemplateAfterImport(model) {
+    const stats = model?.stats || {};
+    if (!stats.tankTextures?.length || stats.bodyOnly) return;
+    if (!this.el.templatePromptDialog) return;
+    const vehicle =
+      model.name ||
+      (stats.vehicleKind === 'tank'
+        ? '坦克'
+        : stats.vehicleKind === 'helicopter'
+          ? '直升机'
+          : stats.vehicleKind === 'ship'
+            ? '舰船'
+            : '载具');
+    const auto = resolveTankTemplateProfile('auto', stats.tankTextures);
+    if (this.el.templatePromptVehicle) {
+      this.el.templatePromptVehicle.textContent = vehicle;
+    }
+    if (this.el.templatePromptAutoName) {
+      this.el.templatePromptAutoName.textContent = auto
+        ? `${auto.label || auto.folder} · ${auto.blkName || `${auto.folder}.blk`}`
+        : '未匹配到内置模板';
+    }
+    openDialog(this.el.templatePromptDialog);
   }
 
   resetTankTemplateSelection() {
@@ -2101,6 +2152,13 @@ class WarpaintApp {
       if (model.warnings?.length) {
         this.toasts.show(model.warnings[0], 'info', 5500);
         console.warn('[HANGAR] Import warnings:', model.warnings);
+      }
+      if (model.stats?.tankTextures?.length && !model.stats.bodyOnly) {
+        clearTimeout(this._templatePromptTimer);
+        this._templatePromptTimer = setTimeout(
+          () => this.offerTankTemplateAfterImport(model),
+          420,
+        );
       }
     } catch (error) {
       console.error('[HANGAR] Import failed:', error);
