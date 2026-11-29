@@ -20,3 +20,4 @@ extract-test/
 test-extractor*.mjs
 tpl-no-set/
 test-no-set.mjs
+extract-test*/

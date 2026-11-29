@@ -795,7 +795,7 @@
           <button class="icon-btn modal-close" data-close-dialog="cdkDialog" data-icon="x"></button>
         </div>
         <div class="modal-body">
-          <p class="modal-lead">先导入 UserSkins 的 template_* 文件夹确定载具，再调用本地资产提取工具输出模型。HANGAR 会自动收集 OBJ / GLB / GLTF 与贴图并导入。</p>
+          <p class="modal-lead">先导入 UserSkins 的 template_* 文件夹确定载具，再启动内置 Dagor Asset Explorer 导出模型。HANGAR 会自动收集 OBJ / GLB / GLTF 与贴图并导入。</p>
           <div class="cdk-path-list">
             <div class="cdk-path-row">
               <span>官方范本</span>
@@ -809,13 +809,8 @@
             </div>
             <div class="cdk-path-row">
               <span>提取工具</span>
-              <code id="cdkExePath">未设置</code>
-              <button class="chip-button" id="cdkChooseExe" type="button">选择…</button>
-            </div>
-            <div class="cdk-path-row">
-              <span>游戏目录</span>
-              <code id="extractGamePath">未设置</code>
-              <button class="chip-button" id="extractChooseGame" type="button">选择…</button>
+              <code id="cdkExePath">内置 · 未安装</code>
+              <button class="chip-button" id="extractorInstallBtn" type="button">安装/更新</button>
             </div>
             <div class="cdk-path-row">
               <span>输出目录</span>
@@ -823,16 +818,15 @@
               <button class="chip-button" id="cdkChooseOutput" type="button">选择…</button>
             </div>
           </div>
-          <label class="cdk-command-label" for="extractCommand">提取命令模板</label>
-          <textarea class="cdk-command" id="extractCommand" rows="3" spellcheck="false" placeholder='"{exe}" --game "{game}" --vehicle "{vehicle}" --out "{output}"'></textarea>
-          <p class="tiny-note">占位符：<code>{exe}</code> 提取工具、<code>{game}</code> 游戏目录、<code>{vehicle}</code> 载具 ID、<code>{output}</code> 输出目录。按工具实际参数修改；也可选择 <code>.bat</code> / <code>.cmd</code> 包装脚本，脚本可读取 <code>HANGAR_GAME</code>、<code>HANGAR_VEHICLE</code>、<code>HANGAR_OUTPUT</code>。</p>
+          <p class="tiny-note">内置 Dagor Asset Explorer 首次使用会从官方 Release 下载约 39 MB，保存到用户数据目录；之后离线可用。</p>
+          <p class="tiny-note" id="extractorProgressText"></p>
           <div class="cdk-actions">
-            <button class="btn btn-primary" id="extractRunBtn"><span data-icon="download"></span><span>开始提取并导入</span></button>
-            <button class="btn btn-outline" id="cdkLaunchBtn"><span data-icon="arrowUp"></span><span>启动工具 GUI</span></button>
+            <button class="btn btn-primary" id="extractRunBtn"><span data-icon="download"></span><span>安装并启动提取器</span></button>
+            <button class="btn btn-outline" id="cdkLaunchBtn"><span data-icon="arrowUp"></span><span>启动内置提取器</span></button>
             <button class="btn btn-quiet" id="cdkWatchBtn"><span data-icon="eye"></span><span>监听输出目录</span></button>
             <button class="btn btn-quiet" id="cdkManualImportBtn"><span data-icon="folderOpen"></span><span>手动导入模型</span></button>
           </div>
-          <p class="tiny-note" id="cdkStatusText">先选择官方范本；命令行模式需填写命令模板，GUI 模式可监听输出目录。</p>
+          <p class="tiny-note" id="cdkStatusText">先选择官方范本；安装并启动内置提取器，导出模型后监听目录自动导入。</p>
           <input type="file" id="cdkTemplateInput" webkitdirectory multiple hidden />
           <input type="file" id="cdkManualInput" webkitdirectory multiple hidden />
         </div>

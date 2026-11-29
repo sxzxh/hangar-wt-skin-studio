@@ -418,6 +418,8 @@ const IDS = {
   extractChooseGame: 'extractChooseGame',
   extractRunBtn: 'extractRunBtn',
   extractCommand: 'extractCommand',
+  extractorInstallBtn: 'extractorInstallBtn',
+  extractorProgressText: 'extractorProgressText',
   exportUvLabel: 'exportUvLabel',
   exportProgress: 'exportProgress',
   exportProgressBar: 'exportProgressBar',
@@ -547,6 +549,8 @@ class WarpaintApp {
       cdkSettings: { executable: '', gameDir: '', outputDir: '', commandTemplate: '' },
       cdkWatching: false,
       extractVehicleId: '',
+      extractorInstalled: false,
+      extractorInstalling: false,
       lastExportBase: '',
       assetCount: 0,
       importing: false,
@@ -934,6 +938,7 @@ class WarpaintApp {
         this.state.cdkSettings.commandTemplate || '';
     }
     this.updateCdkUI();
+    await this.refreshExtractorStatus();
     openDialog(this.el.cdkDialog);
   }
 
@@ -1003,20 +1008,88 @@ class WarpaintApp {
     this.updateCdkStatus('已设置战雷游戏目录');
   }
 
-  async launchCdk() {
-    if (!this.state.cdkSettings?.executable) {
-      this.toasts.error('请先选择资产提取工具');
-      return;
+  async refreshExtractorStatus() {
+    const result = await window.desktop?.extractor?.status();
+    if (!result?.ok) return;
+    this.state.extractorInstalled = Boolean(result.installed);
+    if (this.el.cdkExePath) {
+      this.el.cdkExePath.textContent = result.installed
+        ? `内置 · 已安装 · ${formatBytes(result.size)}`
+        : '内置 · 未安装';
+      this.el.cdkExePath.title = result.path || '';
     }
-    const result = await window.desktop?.cdk?.launch(
-      this.state.cdkSettings.executable,
-    );
+  }
+
+  async installExtractor(launchAfter = false) {
+    if (this.state.extractorInstalling) return false;
+    const status = await window.desktop?.extractor?.status();
+    if (status?.ok && status.installed) {
+      this.state.extractorInstalled = true;
+      if (launchAfter) return this.launchBuiltinExtractor();
+      this.updateCdkStatus('内置 Dagor Asset Explorer 已安装');
+      return true;
+    }
+    this.state.extractorInstalling = true;
+    if (this.el.extractRunBtn) this.el.extractRunBtn.disabled = true;
+    if (this.el.extractorInstallBtn) this.el.extractorInstallBtn.disabled = true;
+    if (this.el.extractorProgressText) {
+      this.el.extractorProgressText.textContent = '正在下载内置提取器…';
+    }
+    this.updateCdkStatus('正在从官方 Release 下载 Dagor Asset Explorer…');
+    try {
+      const result = await window.desktop?.extractor?.install();
+      if (!result?.ok) {
+        this.updateCdkStatus(`内置提取器安装失败：${result?.error || '未知错误'}`);
+        this.toasts.error(
+          `内置提取器安装失败：${result?.error || '未知错误'}`,
+          8000,
+        );
+        return false;
+      }
+      this.state.extractorInstalled = true;
+      if (this.el.extractorProgressText) {
+        this.el.extractorProgressText.textContent =
+          `内置提取器已安装 · ${formatBytes(result.size)}`;
+      }
+      this.updateCdkStatus('内置 Dagor Asset Explorer 已安装');
+      this.toasts.success('内置提取器安装完成', 3500);
+      await this.refreshExtractorStatus();
+      if (launchAfter) return this.launchBuiltinExtractor();
+      return true;
+    } finally {
+      this.state.extractorInstalling = false;
+      if (this.el.extractRunBtn) this.el.extractRunBtn.disabled = false;
+      if (this.el.extractorInstallBtn) this.el.extractorInstallBtn.disabled = false;
+    }
+  }
+
+  async installAndLaunchExtractor() {
+    const installed = await this.installExtractor(true);
+    if (installed === false) return;
+  }
+
+  async launchBuiltinExtractor() {
+    if (!this.state.extractorInstalled) {
+      this.state.extractorInstalled = Boolean(
+        (await window.desktop?.extractor?.status())?.installed,
+      );
+    }
+    if (!this.state.extractorInstalled) {
+      return this.installAndLaunchExtractor();
+    }
+    const result = await window.desktop?.extractor?.launch();
     if (!result?.ok) {
-      this.toasts.error(`工具启动失败：${result?.error || '未知错误'}`);
+      this.toasts.error(`提取器启动失败：${result?.error || '未知错误'}`);
       return;
     }
-    this.toasts.success('提取工具已启动；导出模型后会自动导入', 5000);
-    this.updateCdkStatus('工具已启动；开启监听后，新输出的模型会自动导入。');
+    this.toasts.success('Dagor Asset Explorer 已启动', 4000);
+    this.updateCdkStatus(
+      '在提取器中选择游戏目录/模型并导出 OBJ，然后点击“监听输出目录”。',
+    );
+  }
+
+  async launchCdk() {
+    return this.launchBuiltinExtractor();
   }
 
   async toggleCdkWatch() {
@@ -1137,9 +1210,10 @@ class WarpaintApp {
     this.el.cdkChooseTemplate?.addEventListener('click', () => {
       this.el.cdkTemplateInput?.click();
     });
-    this.el.cdkLaunchBtn?.addEventListener('click', () => this.launchCdk());
+    this.el.cdkLaunchBtn?.addEventListener('click', () => this.launchBuiltinExtractor());
     this.el.cdkWatchBtn?.addEventListener('click', () => this.toggleCdkWatch());
-    this.el.extractRunBtn?.addEventListener('click', () => this.runExtractor());
+    this.el.extractRunBtn?.addEventListener('click', () => this.installAndLaunchExtractor());
+    this.el.extractorInstallBtn?.addEventListener('click', () => this.installExtractor());
     this.el.extractCommand?.addEventListener('change', () => {
       this.state.cdkSettings.commandTemplate = this.el.extractCommand.value;
       window.desktop?.cdk?.saveSettings({
@@ -1183,6 +1257,17 @@ class WarpaintApp {
       this._cdkUnsubscribe = window.desktop.cdk.onObjDetected((objPath) => {
         this.importCdkObject(objPath);
       });
+    }
+    if (window.desktop?.extractor) {
+      this._extractorProgressUnsubscribe = window.desktop.extractor.onProgress(
+        ({ received, total }) => {
+          const percent = total ? Math.min(100, (received / total) * 100) : 0;
+          if (this.el.extractorProgressText) {
+            this.el.extractorProgressText.textContent =
+              `正在下载内置提取器 ${percent.toFixed(0)}% · ${formatBytes(received)} / ${formatBytes(total)}`;
+          }
+        },
+      );
     }
   }
 

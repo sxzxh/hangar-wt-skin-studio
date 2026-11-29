@@ -323,6 +323,12 @@ async function createWindow() {
   await mainWindow.loadURL(url);
 }
 
+const EXTRACTOR_FILE_NAME = 'DagorAssetExplorer.exe';
+const EXTRACTOR_URL =
+  process.env.HANGAR_EXTRACTOR_URL ||
+  'https://github.com/quentin-dh/Dagor-Asset-Explorer/releases/download/v1.0.0/DagorAssetExplorer.exe';
+const EXTRACTOR_EXPECTED_SIZE =
+  Number(process.env.HANGAR_EXTRACTOR_SIZE) || 39235877;
 const CDK_SETTINGS_NAME = 'asset-extractor-settings.json';
 const CDK_BUNDLE_EXTENSIONS = new Set([
   '.obj',
@@ -546,6 +552,87 @@ async function runExtractorCommand(settings, vehicle) {
   };
 }
 
+function extractorDir() {
+  return path.join(app.getPath('userData'), 'tools');
+}
+
+function extractorPath() {
+  return path.join(extractorDir(), EXTRACTOR_FILE_NAME);
+}
+
+async function extractorStatus() {
+  const target = extractorPath();
+  const stat = await fsp.stat(target).catch(() => null);
+  return {
+    installed: Boolean(stat?.isFile() && stat.size > 1024 * 1024),
+    path: target,
+    size: stat?.size || 0,
+    expectedSize: EXTRACTOR_EXPECTED_SIZE,
+  };
+}
+
+async function downloadExtractor() {
+  await fsp.mkdir(extractorDir(), { recursive: true });
+  const target = extractorPath();
+  const temp = `${target}.part`;
+  await fsp.rm(temp, { force: true });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10 * 60 * 1000);
+  let writeStream = null;
+  try {
+    const response = await fetch(EXTRACTOR_URL, {
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: { 'User-Agent': 'HANGAR-WT-Skin-Studio' },
+    });
+    if (!response.ok || !response.body) {
+      throw new Error(`下载失败：HTTP ${response.status}`);
+    }
+    const total =
+      Number(response.headers.get('content-length')) || EXTRACTOR_EXPECTED_SIZE;
+    writeStream = fs.createWriteStream(temp);
+    let received = 0;
+    let lastSent = 0;
+    for await (const chunk of response.body) {
+      const buffer = Buffer.from(chunk);
+      received += buffer.length;
+      await new Promise((resolve, reject) => {
+        writeStream.write(buffer, (error) => (error ? reject(error) : resolve()));
+      });
+      const now = Date.now();
+      if (now - lastSent > 250 || received >= total) {
+        lastSent = now;
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('hangar:extractor-progress', {
+            received,
+            total,
+          });
+        }
+      }
+    }
+    await new Promise((resolve) => writeStream.end(resolve));
+    writeStream = null;
+    const stat = await fsp.stat(temp);
+    if (stat.size !== EXTRACTOR_EXPECTED_SIZE) {
+      throw new Error(
+        `文件大小不正确（${stat.size}，应为 ${EXTRACTOR_EXPECTED_SIZE}），请重试`,
+      );
+    }
+    await fsp.rename(temp, target);
+    return { ok: true, ...(await extractorStatus()) };
+  } catch (error) {
+    try {
+      writeStream?.destroy();
+    } catch {
+      /* ignore */
+    }
+    await fsp.rm(temp, { force: true }).catch(() => {});
+    return { ok: false, error: error.message || String(error) };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function findLatestModel(root) {
   const files = await scanObjTree(root);
   const ranked = [];
@@ -767,6 +854,31 @@ function registerIpc() {
       const files = await collectCdkBundle(path.dirname(target), target);
       if (!files.length) throw new Error('模型目录中没有可导入文件');
       return { ok: true, root: path.dirname(target), files };
+    } catch (error) {
+      return { ok: false, error: error.message || String(error) };
+    }
+  });
+
+  ipcMain.handle('hangar:extractor-status', async () => {
+    return { ok: true, ...(await extractorStatus()) };
+  });
+
+  ipcMain.handle('hangar:extractor-download', async () => {
+    return downloadExtractor();
+  });
+
+  ipcMain.handle('hangar:extractor-launch', async () => {
+    try {
+      const status = await extractorStatus();
+      if (!status.installed) throw new Error('内置提取器尚未安装');
+      const child = spawn(status.path, [], {
+        cwd: path.dirname(status.path),
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: false,
+      });
+      child.unref();
+      return { ok: true, pid: child.pid, path: status.path };
     } catch (error) {
       return { ok: false, error: error.message || String(error) };
     }

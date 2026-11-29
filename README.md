@@ -160,12 +160,12 @@ npm run desktop
 - 工程使用 gzip 压缩几何体，53 万面的歼-16 4K 工程约 40 MB，保存约 4 秒、打开约 2–3 秒。
 - 关闭窗口时若有未保存修改，会弹出原生确认框，可选择“退出并丢弃修改”或“取消”。
 - ZIP 导入与文件夹导入共用同一条模型解析流程，支持 OBJ/MTL/贴图、GLTF + BIN、STL。
-- **从官方范本提取载具**（桌面版）：在“文件”选项卡打开提取面板，先选择 `UserSkins/template_*` 文件夹，程序从 `.blk` 推导载具 ID；再设置本地资产提取工具、游戏目录和输出目录。
-- 命令行提取：填写命令模板，支持 `{exe}`、`{game}`、`{vehicle}`、`{output}` 占位符；程序运行工具、等待模型输出并自动导入 OBJ / GLB / GLTF 及同目录贴图。
+- **从官方范本提取载具**（桌面版）：在“文件”选项卡打开提取面板，先选择 `UserSkins/template_*` 文件夹，程序从 `.blk` 推导载具 ID。
+- 提取器直接内置 **Dagor Asset Explorer**：首次点击“安装并启动提取器”会从官方 GitHub Release 下载约 39 MB，保存到用户数据目录的 `tools/DagorAssetExplorer.exe`，之后可离线启动，不需要手动选择工具路径。
+- 在 Dagor Asset Explorer 中打开战雷游戏目录，搜索/加载包含该载具的 GRP，并导出 OBJ；HANGAR 监听输出目录后会自动导入 OBJ / GLB / GLTF 和同目录贴图。
 - 没有 `set_tex`、只有 `replace_tex` 的官方范本也能识别载具，材质输出会从模板目录的 TGA 文件名推导。
-- 复杂工具可写成 `.bat` / `.cmd` 包装脚本，脚本读取 `HANGAR_GAME`、`HANGAR_VEHICLE`、`HANGAR_OUTPUT`。
-- GUI 提取：启动提取工具后点“监听输出目录”，工具导出模型时自动导入；也可手动选择模型文件夹。
-- 提取工具、游戏目录、输出目录和命令模板保存在用户数据目录的 `asset-extractor-settings.json`，下次打开自动恢复。
+- 内置提取器下载只校验文件大小；官方 Release 更新后如大小变化，需要同步更新程序内的校验值。
+- 输出目录保存到用户数据目录的 `asset-extractor-settings.json`，下次打开自动恢复。
 
 ### 9. 战雷涂装包与教程流程
 
