@@ -571,6 +571,30 @@ async function extractorStatus() {
   };
 }
 
+function resolveGameRoot(input) {
+  if (!input) return null;
+  const selected = path.resolve(String(input));
+  const candidates = [
+    { root: selected, res: path.join(selected, 'content', 'base', 'res') },
+    { root: path.dirname(selected), res: path.join(selected, 'base', 'res') },
+    {
+      root: path.dirname(path.dirname(selected)),
+      res: path.join(selected, 'res'),
+    },
+    {
+      root: path.dirname(path.dirname(path.dirname(selected))),
+      res: selected,
+    },
+    { root: path.dirname(selected), res: path.join(selected, 'content', 'base', 'res') },
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(path.join(candidate.res, 'riDesc.bin'))) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
 function headlessExtractorPath() {
   const packaged = path.join(process.resourcesPath, 'extractor', 'DagorHeadless.exe');
   if (fs.existsSync(packaged)) return packaged;
@@ -578,6 +602,12 @@ function headlessExtractorPath() {
 }
 
 async function runHeadlessExtractor({ gameDir, vehicle, outputDir }) {
+  const resolved = resolveGameRoot(gameDir);
+  if (!resolved) {
+    throw new Error(
+      `在“${gameDir}”下找不到 content/base/res/riDesc.bin；请选择 War Thunder 游戏根目录，或包含 content/base/res 的目录`,
+    );
+  }
   const executable = headlessExtractorPath();
   const stat = await fsp.stat(executable).catch(() => null);
   if (!stat?.isFile()) throw new Error('内置 Dagor 提取器缺失');
@@ -587,7 +617,7 @@ async function runHeadlessExtractor({ gameDir, vehicle, outputDir }) {
     let settled = false;
     const child = spawn(
       executable,
-      ['--game', gameDir, '--vehicle', vehicle, '--out', outputDir],
+      ['--game', resolved.root, '--vehicle', vehicle, '--out', outputDir],
       { cwd: path.dirname(executable), windowsHide: true },
     );
     const timer = setTimeout(() => {
@@ -887,8 +917,16 @@ function registerIpc() {
       properties: ['openDirectory'],
     });
     if (result.canceled || !result.filePaths[0]) return { ok: false, canceled: true };
-    const settings = await saveCdkSettings({ gameDir: result.filePaths[0] });
-    return { ok: true, settings };
+    const resolved = resolveGameRoot(result.filePaths[0]);
+    if (!resolved) {
+      return {
+        ok: false,
+        error:
+          '所选目录下找不到 content/base/res/riDesc.bin；请选择 War Thunder 游戏根目录',
+      };
+    }
+    const settings = await saveCdkSettings({ gameDir: resolved.root });
+    return { ok: true, settings, resolvedGameRoot: resolved.root };
   });
 
   ipcMain.handle('hangar:extractor-save-settings', async (_event, settings = {}) => {

@@ -1002,10 +1002,15 @@ class WarpaintApp {
 
   async chooseExtractorGame() {
     const result = await window.desktop?.cdk?.chooseGame();
-    if (!result?.ok || result.canceled) return;
+    if (!result?.ok || result.canceled) {
+      if (result?.error) this.toasts.error(result.error, 7000);
+      return;
+    }
     this.state.cdkSettings = result.settings;
     this.updateCdkUI();
-    this.updateCdkStatus('已设置战雷游戏目录');
+    this.updateCdkStatus(
+      `已设置战雷游戏目录：${result.resolvedGameRoot || result.settings.gameDir}`,
+    );
   }
 
   async refreshExtractorStatus() {
