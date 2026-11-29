@@ -146,7 +146,7 @@ export async function buildProjectFile({
     format: PROJECT_FORMAT,
     version: PROJECT_VERSION,
     app: 'HANGAR · 战雷涂装工坊',
-    appVersion: '1.1.0',
+    appVersion: '1.2.0',
     createdAt: new Date().toISOString(),
     projectName: projectName || model.name || '涂装工程',
     textureSize,

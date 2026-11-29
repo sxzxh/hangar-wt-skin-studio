@@ -1,4 +1,4 @@
-# HANGAR · 战雷涂装工坊 v1.1
+# HANGAR · 战雷涂装工坊 v1.2.0
 
 [![Build Windows Installer](https://github.com/sxzxh/hangar-wt-skin-studio/actions/workflows/build.yml/badge.svg)](https://github.com/sxzxh/hangar-wt-skin-studio/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/sxzxh/hangar-wt-skin-studio)](https://github.com/sxzxh/hangar-wt-skin-studio/releases/latest)
@@ -38,11 +38,11 @@
 
 **方式一：安装版（推荐）**
 
-双击 `release/HANGAR-WT-Skin-Studio-Setup-1.1.0.exe`，按向导安装。默认安装到当前用户目录，不需要管理员权限，会创建开始菜单和桌面快捷方式。
+双击 `release/HANGAR-WT-Skin-Studio-Setup-1.2.0.exe`，按向导安装。默认安装到当前用户目录，不需要管理员权限，会创建开始菜单和桌面快捷方式。
 
 **方式二：免安装程序本体**
 
-解压 `release/HANGAR-WT-Skin-Studio-1.1.0-Program.zip`，双击其中的 `HANGAR.exe`。不要只复制 exe，必须保留同目录的 `resources`、`locales` 和 DLL。
+解压 `release/HANGAR-WT-Skin-Studio-1.2.0-Program.zip`，双击其中的 `HANGAR.exe`。不要只复制 exe，必须保留同目录的 `resources`、`locales` 和 DLL。
 
 本程序未做商业代码签名，Windows SmartScreen 可能提示“未知发布者”，选择“更多信息 → 仍要运行”即可。
 
