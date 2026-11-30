@@ -391,6 +391,7 @@ const IDS = {
   exportDialog: 'exportDialog',
   exportOptions: 'exportOptions',
   exportFilename: 'exportFilename',
+  exportResolution: 'exportResolution',
   exportFormatLabel: 'exportFormatLabel',
   exportTextureMeta: 'exportTextureMeta',
   tankTemplateRow: 'tankTemplateRow',
@@ -464,6 +465,7 @@ const IDS = {
   importZipBtn: 'importZipBtn',
   importFolderBtn: 'importFolderBtn',
   importModeSelect: 'importModeSelect',
+  importUnwrapUv: 'importUnwrapUv',
   importModeNote: 'importModeNote',
   exitAppBtn: 'exitAppBtn',
   resetOrientation: 'resetOrientation',
@@ -555,6 +557,7 @@ class WarpaintApp {
       textureView: 'skin',
       finalPreview: false,
       exportFormat: 'glb',
+      exportResolution: 4096,
       tankTemplateId: 'auto',
       tankTemplateProfile: null,
       cdkSettings: { executable: '', gameDir: '', outputDir: '', commandTemplate: '' },
@@ -2628,6 +2631,12 @@ class WarpaintApp {
     this.el.exportFilename.addEventListener('input', () => {
       this.state.lastExportBase = this.el.exportFilename.value;
     });
+    this.el.exportResolution?.addEventListener('change', () => {
+      this.state.exportResolution = Number(this.el.exportResolution.value) || 4096;
+      if (this.el.exportTextureMeta) {
+        this.el.exportTextureMeta.textContent = `PNG · ${this.state.exportResolution}²`;
+      }
+    });
   }
 
   async importTankTemplateFiles(files) {
@@ -2814,6 +2823,7 @@ class WarpaintApp {
       const model = await importModelFiles(files, {
         textureSize: 4096,
         bodyOnly: this.state.importMode === 'body',
+        forceUnwrap: Boolean(this.el.importUnwrapUv?.checked),
         skipCoverageMask: Boolean(this.state.skipCoverageMaskForImport),
         skipSmoothNormals: Boolean(this.state.skipCoverageMaskForImport),
         onProgress: (event) => {
@@ -5519,8 +5529,8 @@ class WarpaintApp {
     this.toasts.show('当前显示最终烘焙效果，与游戏内贴图一致', 'info', 3000);
   }
 
-  async buildExportCanvas(onProgress = () => {}) {
-    const size = this.state.textureSize;
+  async buildExportCanvas(onProgress = () => {}, sizeOverride = 0) {
+    const size = Math.max(256, Math.min(8192, Number(sizeOverride) || this.state.textureSize));
     const canvas = document.createElement('canvas');
     canvas.width = size;
     canvas.height = size;
@@ -5612,6 +5622,9 @@ class WarpaintApp {
     this.painter?.hideCursor();
     this.resetExportDialog();
     this.el.exportFilename.value = this.state.lastExportBase || this.suggestBaseName();
+    if (this.el.exportResolution) {
+      this.el.exportResolution.value = String(this.state.exportResolution || 4096);
+    }
     this.el.exportUvLabel.textContent = `${Math.round(
       (this.state.modelData.stats.utilization || 0) * 100,
     )}% · 4K`;
@@ -5627,14 +5640,15 @@ class WarpaintApp {
         tankpack: 'WT VEHICLE',
       }[this.state.exportFormat] || 'GLB';
     if (this.el.exportTextureMeta) {
+      const resolution = this.state.exportResolution || 4096;
       this.el.exportTextureMeta.textContent =
         this.state.exportFormat === 'tga'
-          ? 'TGA · 4096²'
+          ? `TGA · ${resolution}²`
           : this.state.exportFormat === 'wtpack'
-            ? 'TGA + BLK · 4096²'
+            ? `TGA + BLK · ${resolution}²`
             : this.state.exportFormat === 'tankpack'
-              ? 'TGA × N + BLK'
-              : 'PNG · 4096²';
+              ? `TGA × N + BLK · ${resolution}²`
+              : `PNG · ${resolution}²`;
     }
     openDialog(this.el.exportDialog);
   }
@@ -5691,10 +5705,18 @@ class WarpaintApp {
     const base = this.el.exportFilename.value.trim() || this.suggestBaseName();
     this.state.lastExportBase = base;
     try {
-      const baked = await this.buildExportCanvas((percent, text) => {
-        this.el.exportProgressBar.style.width = `${clamp(percent, 0, 100)}%`;
-        this.el.exportProgressText.textContent = text || '烘焙贴花…';
-      });
+      const exportResolution = Math.max(
+        1024,
+        Math.min(8192, Number(this.el.exportResolution?.value) || 4096),
+      );
+      this.state.exportResolution = exportResolution;
+      const baked = await this.buildExportCanvas(
+        (percent, text) => {
+          this.el.exportProgressBar.style.width = `${clamp(percent, 0, 100)}%`;
+          this.el.exportProgressText.textContent = text || '烘焙贴花…';
+        },
+        exportResolution,
+      );
       const exportStack = { ...this.state.layers, compositeCanvas: baked };
       const result = await exportPaintBundle({
         format: this.state.exportFormat,
