@@ -236,6 +236,9 @@ const IDS = {
   partPickBtn: 'partPickBtn',
   partCategorySelect: 'partCategorySelect',
   partHideCategoryBtn: 'partHideCategoryBtn',
+  partSelectAllBtn: 'partSelectAllBtn',
+  partClearSelectionBtn: 'partClearSelectionBtn',
+  partHideSelectedBtn: 'partHideSelectedBtn',
   partShowAllBtn: 'partShowAllBtn',
   panelKicker: 'panelKicker',
   panelTitle: 'panelTitle',
@@ -574,6 +577,7 @@ class WarpaintApp {
       partFilter: '',
       partCategoryFilter: 'all',
       hiddenPartIds: new Set(),
+      selectedPartIds: new Set(),
       partPicking: false,
     };
     this.toasts = new Toasts(this.el.toastStack);
@@ -713,6 +717,8 @@ class WarpaintApp {
         if (!faceParts) return true;
         const partId = faceParts[faceIndex];
         if (this.state.hiddenPartIds?.has(partId)) return false;
+        const selected = this.state.selectedPartIds;
+        if (selected?.size) return selected.has(partId);
         const activePart = this.state.activePartId;
         return activePart == null || partId === activePart;
       },
@@ -1413,9 +1419,17 @@ class WarpaintApp {
         this.togglePartHidden(Number(eye.dataset.partEye));
         return;
       }
+      const checkbox = event.target.closest('[data-part-check]');
+      if (checkbox) {
+        event.stopPropagation();
+        this.togglePartSelected(Number(checkbox.dataset.partCheck));
+        return;
+      }
       const row = event.target.closest('[data-part-id]');
       if (!row) return;
-      this.selectPart(Number(row.dataset.partId));
+      this.selectPart(Number(row.dataset.partId), {
+        additive: event.ctrlKey || event.metaKey || event.shiftKey,
+      });
     });
     this.el.partSearch?.addEventListener('input', () => {
       this.state.partFilter = this.el.partSearch.value || '';
@@ -1425,6 +1439,9 @@ class WarpaintApp {
       this.state.partCategoryFilter = this.el.partCategorySelect.value || 'all';
       this.renderPartList();
     });
+    this.el.partSelectAllBtn?.addEventListener('click', () => this.selectAllVisibleParts());
+    this.el.partClearSelectionBtn?.addEventListener('click', () => this.clearPartSelection());
+    this.el.partHideSelectedBtn?.addEventListener('click', () => this.hideSelectedParts());
     this.el.partHideCategoryBtn?.addEventListener('click', () => {
       this.hidePartCategory(this.state.partCategoryFilter || 'all');
     });
@@ -1502,6 +1519,7 @@ class WarpaintApp {
     if (!list) return;
     const parts = (this.state.modelData?.parts || []).filter((part) => part.faceCount > 0);
     const hidden = this.state.hiddenPartIds || new Set();
+    const selected = this.state.selectedPartIds || new Set();
     const filter = String(this.state.partFilter || '').trim().toLowerCase();
     const categoryFilter = this.state.partCategoryFilter || 'all';
     const categoryCounts = new Map();
@@ -1536,11 +1554,14 @@ class WarpaintApp {
     const active = parts.find((part) => part.id === this.state.activePartId) || null;
     const hiddenCount = parts.filter((part) => hidden.has(part.id)).length;
     if (this.el.partCurrent) {
-      this.el.partCurrent.textContent = active
-        ? `${active.name} · ${formatNumber(active.faceCount)} 面`
-        : hiddenCount
-          ? `全部部件 · 已隐藏 ${hiddenCount}`
-          : '全部部件';
+      this.el.partCurrent.textContent =
+        selected.size > 1
+          ? `已选 ${selected.size} 个部件`
+          : active
+            ? `${active.name} · ${formatNumber(active.faceCount)} 面`
+            : hiddenCount
+              ? `全部部件 · 已隐藏 ${hiddenCount}`
+              : '全部部件';
     }
     if (this.el.partVisibleCount) {
       this.el.partVisibleCount.textContent = `${filtered.length} / ${parts.length}`;
@@ -1569,9 +1590,11 @@ class WarpaintApp {
     list.innerHTML = filtered
       .map((part) => {
         const isHidden = hidden.has(part.id);
+        const isSelected = selected.has(part.id);
         const category = categoryInfo(part.category || 'other');
         return `
-          <div class="part-row${part.id === this.state.activePartId ? ' is-active' : ''}${isHidden ? ' is-part-hidden' : ''}" data-part-id="${part.id}" title="${escapeHtml(part.name)}">
+          <div class="part-row${isSelected || part.id === this.state.activePartId ? ' is-active' : ''}${isHidden ? ' is-part-hidden' : ''}" data-part-id="${part.id}" title="${escapeHtml(part.name)}">
+            <input type="checkbox" class="part-row-check" data-part-check="${part.id}" ${isSelected ? 'checked' : ''} />
             <span class="part-row-index">${String(part.id + 1).padStart(2, '0')}</span>
             <span class="part-row-copy">
               <b>${escapeHtml(part.name)}</b>
@@ -1636,19 +1659,31 @@ class WarpaintApp {
     this.renderPartList();
   }
 
-  selectPart(partId) {
+  selectPart(partId, { additive = false } = {}) {
     const part = this.state.modelData?.parts?.find((entry) => entry.id === partId);
     if (!part) return;
     if (this.state.hiddenPartIds?.has(partId)) {
       this.toasts.show('该部件已隐藏，先点眼睛显示后再绘制', 'info', 2200);
       return;
     }
-    if (this.state.activePartId === partId) {
-      this.viewer?.setPartHighlight(this.state.modelData.faceParts, partId);
-      return;
+    if (!this.state.selectedPartIds) this.state.selectedPartIds = new Set();
+    if (additive) {
+      if (this.state.selectedPartIds.has(partId)) {
+        this.state.selectedPartIds.delete(partId);
+      } else {
+        this.state.selectedPartIds.add(partId);
+      }
+    } else {
+      this.state.selectedPartIds.clear();
+      this.state.selectedPartIds.add(partId);
     }
-    this.state.activePartId = partId;
-    this.viewer?.setPartHighlight(this.state.modelData.faceParts, partId);
+    if (this.state.selectedPartIds.size) {
+      this.state.activePartId = partId;
+      this.viewer?.setPartHighlight(this.state.modelData.faceParts, partId);
+    } else {
+      this.state.activePartId = null;
+      this.viewer?.clearPartHighlight();
+    }
     this.renderPartList();
     requestAnimationFrame(() => {
       this.el.partList
@@ -1656,15 +1691,67 @@ class WarpaintApp {
         ?.scrollIntoView({ block: 'nearest' });
     });
     this.toasts.show(
-      `已选择部件「${part.name}」· 仅在该部件上绘制`,
+      this.state.selectedPartIds.size > 1
+        ? `已选择 ${this.state.selectedPartIds.size} 个部件 · 绘制作用于所选部件`
+        : `已选择部件「${part.name}」· 仅在该部件上绘制`,
       'info',
-      3200,
+      2600,
     );
   }
 
-  clearPartSelection() {
-    if (this.state.activePartId == null) return;
+  togglePartSelected(partId) {
+    if (!this.state.selectedPartIds) this.state.selectedPartIds = new Set();
+    if (this.state.selectedPartIds.has(partId)) {
+      this.state.selectedPartIds.delete(partId);
+    } else {
+      if (!this.state.hiddenPartIds?.has(partId)) this.state.selectedPartIds.add(partId);
+    }
+    if (this.state.selectedPartIds.size) {
+      this.state.activePartId = [...this.state.selectedPartIds][0];
+      this.viewer?.setPartHighlight(this.state.modelData.faceParts, this.state.activePartId);
+    } else {
+      this.state.activePartId = null;
+      this.viewer?.clearPartHighlight();
+    }
+    this.renderPartList();
+  }
+
+  selectAllVisibleParts() {
+    const parts = (this.state.modelData?.parts || []).filter((part) => part.faceCount > 0);
+    const filter = String(this.state.partFilter || '').trim().toLowerCase();
+    const category = this.state.partCategoryFilter || 'all';
+    const visible = parts.filter((part) => {
+      if (category !== 'all' && (part.category || 'other') !== category) return false;
+      return !filter || part.name.toLowerCase().includes(filter);
+    });
+    this.state.selectedPartIds = new Set(
+      visible.filter((part) => !this.state.hiddenPartIds.has(part.id)).map((part) => part.id),
+    );
+    this.state.activePartId = visible.length ? visible[0].id : null;
+    if (this.state.activePartId != null) {
+      this.viewer?.setPartHighlight(this.state.modelData.faceParts, this.state.activePartId);
+    } else {
+      this.viewer?.clearPartHighlight();
+    }
+    this.renderPartList();
+    this.toasts.show(`已选择 ${this.state.selectedPartIds.size} 个部件`, 'info', 2000);
+  }
+
+  hideSelectedParts() {
+    if (!this.state.selectedPartIds?.size) return;
+    const count = this.state.selectedPartIds.size;
+    for (const id of this.state.selectedPartIds) this.state.hiddenPartIds.add(id);
+    this.state.selectedPartIds.clear();
     this.state.activePartId = null;
+    this.viewer?.clearPartHighlight();
+    this.syncPartVisibility();
+    this.toasts.show(`已隐藏 ${count} 个部件`, 'info', 2000);
+  }
+
+  clearPartSelection() {
+    if (this.state.activePartId == null && !this.state.selectedPartIds?.size) return;
+    this.state.activePartId = null;
+    this.state.selectedPartIds = new Set();
     this.viewer?.clearPartHighlight();
     this.renderPartList();
     this.toasts.show('已恢复全模型绘制', 'info', 2200);
@@ -1675,6 +1762,7 @@ class WarpaintApp {
     this.state.partFilter = '';
     this.state.partCategoryFilter = 'all';
     this.state.hiddenPartIds = new Set();
+    this.state.selectedPartIds = new Set();
     this.setPartPicking(false);
     if (this.el.partSearch) this.el.partSearch.value = '';
     if (this.el.partCategorySelect) this.el.partCategorySelect.value = 'all';
@@ -2915,6 +3003,7 @@ class WarpaintApp {
       fill: { ...this.state.fill },
       color: this.state.color,
       activePartId: this.state.activePartId,
+      selectedPartIds: [...(this.state.selectedPartIds || [])],
       hiddenPartIds: [...this.state.hiddenPartIds],
       partCategoryFilter: this.state.partCategoryFilter,
       lastExportBase: this.state.lastExportBase,
@@ -3141,12 +3230,23 @@ class WarpaintApp {
       project.model.faceParts,
     );
     const savedPartId = project.settings?.activePartId;
+    const savedSelected = Array.isArray(project.settings?.selectedPartIds)
+      ? project.settings.selectedPartIds
+          .map(Number)
+          .filter(
+            (id) =>
+              !this.state.hiddenPartIds.has(id) &&
+              project.model.parts?.some((part) => part.id === id),
+          )
+      : [];
+    this.state.selectedPartIds = new Set(savedSelected);
     if (
       savedPartId != null &&
       !this.state.hiddenPartIds.has(savedPartId) &&
       project.model.parts?.some((part) => part.id === savedPartId)
     ) {
       this.state.activePartId = savedPartId;
+      if (!this.state.selectedPartIds.size) this.state.selectedPartIds.add(savedPartId);
       this.viewer?.setPartHighlight(project.model.faceParts, savedPartId);
     }
     this.renderPartList();
