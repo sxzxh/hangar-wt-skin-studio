@@ -345,6 +345,7 @@ const IDS = {
   decalDeleteBtn: 'decalDeleteBtn',
   decalDeselectBtn: 'decalDeselectBtn',
   decalNativeInfo: 'decalNativeInfo',
+  decalResolution: 'decalResolution',
   brushSection: 'brushSection',
   brushPreviewRing: 'brushPreviewRing',
   brushPreviewLabel: 'brushPreviewLabel',
@@ -556,6 +557,7 @@ class WarpaintApp {
       historyBusy: false,
       textureView: 'skin',
       finalPreview: false,
+      decalResolution: 4096,
       exportFormat: 'glb',
       exportResolution: 4096,
       tankTemplateId: 'auto',
@@ -2637,6 +2639,9 @@ class WarpaintApp {
         this.el.exportTextureMeta.textContent = `PNG · ${this.state.exportResolution}²`;
       }
     });
+    this.el.decalResolution?.addEventListener('change', () => {
+      this.state.decalResolution = Number(this.el.decalResolution.value) || 4096;
+    });
   }
 
   async importTankTemplateFiles(files) {
@@ -4137,9 +4142,10 @@ class WarpaintApp {
         1,
         image.naturalHeight || image.height || 1,
       );
+      const decalResolution = Number(this.el.decalResolution?.value) || 4096;
       const textureScale = Math.min(
         1,
-        4096 / Math.max(naturalWidth, naturalHeight),
+        decalResolution / Math.max(naturalWidth, naturalHeight),
       );
       const canvasWidth = Math.max(2, Math.round(naturalWidth * textureScale));
       const canvasHeight = Math.max(2, Math.round(naturalHeight * textureScale));
@@ -5537,6 +5543,10 @@ class WarpaintApp {
     const ctx = canvas.getContext('2d');
     const decals = (this.state.decals || []).filter((decal) => decal.visible);
     const layerCount = this.state.layers?.layers?.length || 0;
+    const decalRenderSize = Math.max(
+      256,
+      Math.min(8192, Number(this.state.decalResolution) || size),
+    );
     const decalCanvases = new Map();
     clearTimeout(this._decalRebuildTimer);
     for (const decal of decals) {
@@ -5563,7 +5573,7 @@ class WarpaintApp {
         flipY: decal.flipY,
         basisRight: decal.projection === 'screen' ? decal.right : null,
         basisUp: decal.projection === 'screen' ? decal.up : null,
-        textureSize: size,
+        textureSize: decalRenderSize,
         faceAllowed: decal.faceIndices
           ? (faceIndex) => decal.faceIndices.has(faceIndex)
           : this.decalFaceFilter(decal.partId),
@@ -5577,7 +5587,7 @@ class WarpaintApp {
       ctx.save();
       ctx.globalAlpha = decal.opacity / 100;
       ctx.globalCompositeOperation = decal.blend || 'source-over';
-      ctx.drawImage(decalCanvas, 0, 0);
+      ctx.drawImage(decalCanvas, 0, 0, size, size);
       ctx.restore();
     };
     const drawLayer = (layer) => {
@@ -5707,7 +5717,13 @@ class WarpaintApp {
     try {
       const exportResolution = Math.max(
         1024,
-        Math.min(8192, Number(this.el.exportResolution?.value) || 4096),
+        Math.min(
+          8192,
+          Math.max(
+            Number(this.el.exportResolution?.value) || 4096,
+            Number(this.state.decalResolution) || 4096,
+          ),
+        ),
       );
       this.state.exportResolution = exportResolution;
       const baked = await this.buildExportCanvas(

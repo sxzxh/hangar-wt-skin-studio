@@ -570,6 +570,15 @@
                   <button class="chip-button" id="decalDeselectBtn">取消选择</button>
                   <button class="chip-button chip-danger" id="decalDeleteBtn" disabled>删除选中</button>
                 </div>
+                <div class="field-row">
+                  <label for="decalResolution">贴花分辨率</label>
+                  <select class="select" id="decalResolution">
+                    <option value="1024">1024</option>
+                    <option value="2048">2048</option>
+                    <option value="4096" selected>4096</option>
+                    <option value="8192">8192</option>
+                  </select>
+                </div>
                 <p class="tiny-note" id="decalNativeInfo">贴花按原图分辨率采样，独立对象缩放只重建网格；笔触刻蚀以原图/蒙版合成，不会先缩放到屏幕预览尺寸。</p>
               </div>
               <p class="tiny-note" id="stampNote">选择素材后移动鼠标对位，单击把图案投影到表面；Ctrl+右键旋转，Shift+右键缩放。贴花仍保持原图像素。</p>
