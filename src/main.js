@@ -417,6 +417,7 @@ const IDS = {
   cdkManualInput: 'cdkManualInput',
   extractVehicleId: 'extractVehicleId',
   extractGamePath: 'extractGamePath',
+  extractLod: 'extractLod',
   extractChooseGame: 'extractChooseGame',
   extractRunBtn: 'extractRunBtn',
   extractCommand: 'extractCommand',
@@ -1155,6 +1156,7 @@ class WarpaintApp {
         gameDir,
         vehicle,
         outputDir,
+        lod: Number(this.el.extractLod?.value) || 0,
       });
       if (!result?.ok) {
         this.updateCdkStatus(`自动提取失败：${result?.error || '未知错误'}`);
@@ -1859,6 +1861,78 @@ class WarpaintApp {
         event.preventDefault();
         this.beginLayerRename(row.dataset.layerId);
       }
+    });
+
+    let dragged = null;
+    this.el.layerList.addEventListener('dragstart', (event) => {
+      const row = event.target.closest('[data-drag-type]');
+      if (!row) return;
+      dragged = {
+        type: row.dataset.dragType,
+        id: row.dataset.decalId || row.dataset.layerId,
+      };
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', JSON.stringify(dragged));
+      row.classList.add('is-dragging');
+    });
+    this.el.layerList.addEventListener('dragover', (event) => {
+      if (!dragged) return;
+      const row = event.target.closest('[data-drag-type]');
+      if (!row || row.dataset.dragType !== dragged.type) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      this.el.layerList
+        .querySelectorAll('.is-drop-target')
+        .forEach((item) => item.classList.remove('is-drop-target'));
+      row.classList.add('is-drop-target');
+    });
+    this.el.layerList.addEventListener('dragleave', (event) => {
+      event.target.closest('[data-drag-type]')?.classList.remove('is-drop-target');
+    });
+    this.el.layerList.addEventListener('drop', (event) => {
+      const row = event.target.closest('[data-drag-type]');
+      if (!row || !dragged || row.dataset.dragType !== dragged.type) return;
+      event.preventDefault();
+      const targetId = row.dataset.decalId || row.dataset.layerId;
+      if (targetId && targetId !== dragged.id) {
+        if (dragged.type === 'decal') {
+          const decals = this.state.decals || [];
+          const from = decals.findIndex((entry) => entry.id === dragged.id);
+          const target = decals.findIndex((entry) => entry.id === targetId);
+          if (from >= 0 && target >= 0) {
+            const [moved] = decals.splice(from, 1);
+            decals.splice(target > from ? target - 1 : target, 0, moved);
+            decals.forEach((entry, index) => {
+              if (entry.mesh) entry.mesh.renderOrder = 60 + index;
+            });
+            this.markDirty(true);
+            this.renderDecalObjects();
+          }
+        } else if (dragged.type === 'layer' && this.state.layers) {
+          const layers = this.state.layers;
+          const from = layers.layers.findIndex((entry) => entry.id === dragged.id);
+          const target = layers.layers.findIndex((entry) => entry.id === targetId);
+          if (from >= 0 && target >= 0) {
+            const [moved] = layers.layers.splice(from, 1);
+            layers.layers.splice(target > from ? target - 1 : target, 0, moved);
+            layers.render();
+            layers.emitComposite();
+            layers.emitLayers();
+            this.renderLayersPanel();
+            this.markDirty(true);
+          }
+        }
+      }
+      this.el.layerList
+        .querySelectorAll('.is-drop-target, .is-dragging')
+        .forEach((item) => item.classList.remove('is-drop-target', 'is-dragging'));
+      dragged = null;
+    });
+    this.el.layerList.addEventListener('dragend', () => {
+      dragged = null;
+      this.el.layerList
+        .querySelectorAll('.is-drop-target, .is-dragging')
+        .forEach((item) => item.classList.remove('is-drop-target', 'is-dragging'));
     });
 
     this.el.activeLayerRow.addEventListener('click', () => {
@@ -4539,6 +4613,9 @@ class WarpaintApp {
     const list = this.el.decalObjectList;
     const layerList = this.el.layerDecalList;
     const decals = this.state.decals || [];
+    decals.forEach((decal, index) => {
+      if (decal.mesh) decal.mesh.renderOrder = 60 + index;
+    });
     this.el.decalCount.textContent = String(decals.length);
     if (this.el.layerDecalCount) this.el.layerDecalCount.textContent = String(decals.length);
     if (this.el.decalDeleteBtn) this.el.decalDeleteBtn.disabled = !this.getSelectedDecal();
@@ -4811,7 +4888,7 @@ class WarpaintApp {
       .reverse()
       .map(
         ({ decal, index }) => `
-          <div class="layer-row decal-layer-row${decal.id === this.state.selectedDecalId ? ' is-selected' : ''}${decal.visible ? '' : ' is-layer-hidden'}" data-decal-id="${escapeHtml(decal.id)}">
+          <div class="layer-row decal-layer-row${decal.id === this.state.selectedDecalId ? ' is-selected' : ''}${decal.visible ? '' : ' is-layer-hidden'}" draggable="true" data-drag-type="decal" data-decal-id="${escapeHtml(decal.id)}">
             <span class="decal-layer-thumb"><img src="${escapeHtml(decal.imageSrc)}" alt="" /></span>
             <span class="layer-row-copy">
               <b>${escapeHtml(decal.name || '贴花')}</b>
@@ -4842,7 +4919,7 @@ class WarpaintApp {
       .map((layer) => {
         const isActive = layer.id === layers.activeId;
         return `
-          <div class="layer-row${isActive ? ' is-selected' : ''}${layer.visible ? '' : ' is-layer-hidden'}" data-layer-id="${layer.id}">
+          <div class="layer-row${isActive ? ' is-selected' : ''}${layer.visible ? '' : ' is-layer-hidden'}" draggable="true" data-drag-type="layer" data-layer-id="${layer.id}">
             <span class="layer-mini-thumb"><canvas data-layer-thumb="${layer.id}" width="78" height="78"></canvas></span>
             <span class="layer-row-copy">
               <b data-layer-name>${escapeHtml(layer.name)}</b>
