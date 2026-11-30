@@ -1,4 +1,5 @@
 import argparse
+import difflib
 import json
 import os
 import sys
@@ -45,26 +46,64 @@ def find_res_root(game):
     raise RuntimeError("找不到 content/base/res/riDesc.bin")
 
 
+def normalize_vehicle_name(value):
+    text = str(value or "").lower().replace("template_", "")
+    tokens = [token for token in text.replace("-", "_").split("_") if token]
+    if tokens and tokens[0] == "us":
+        tokens[0] = "usa"
+    generic = {"tank", "aircraft", "plane", "ship", "destroyer", "cruiser", "battleship"}
+    return [token for token in tokens if token not in generic]
+
+
+def name_affinity(left, right):
+    a = normalize_vehicle_name(left)
+    b = normalize_vehicle_name(right)
+    if not a or not b:
+        return 0.0
+    suffix = 0
+    for x, y in zip(reversed(a), reversed(b)):
+        if x != y:
+            break
+        suffix += len(x)
+    joined_a = "".join(a)
+    joined_b = "".join(b)
+    ratio = difflib.SequenceMatcher(None, joined_a, joined_b).ratio()
+    if suffix >= 4:
+        return 0.8 + min(0.19, suffix / max(len(joined_a), len(joined_b), 1) * 0.19)
+    if min(len(joined_a), len(joined_b)) >= 4 and (
+        joined_a in joined_b or joined_b in joined_a
+    ):
+        return 0.7 + ratio * 0.2
+    return 0.0
+
+
 def find_grp(res_root, vehicle):
-    exact = list(res_root.rglob(f"{vehicle}.grp"))
+    grps = [
+        path
+        for path in res_root.rglob("*.grp")
+        if "cockpit" not in path.as_posix().lower()
+        and not any(token in path.stem.lower() for token in EXCLUDE)
+    ]
+    exact = [
+        path
+        for path in grps
+        if path.stem.lower() == vehicle.lower()
+        or path.stem.lower() in {
+            ("usa_" + vehicle[3:]).lower()
+            if vehicle.lower().startswith("us_")
+            else "",
+            vehicle.split("_", 1)[-1].lower(),
+        }
+    ]
     if exact:
         return exact[0]
-    aliases = [vehicle]
-    if "_" in vehicle:
-        aliases.append(vehicle.split("_", 1)[1])
-    if vehicle.startswith("us_"):
-        aliases.append("usa_" + vehicle[3:])
-    for alias in aliases:
-        matches = list(res_root.rglob(f"{alias}.grp"))
-        if matches:
-            return matches[0]
-    suffix = vehicle.split("_", 1)[-1].lower()
-    if len(suffix) < 4:
+    best = max(grps, key=lambda path: name_affinity(vehicle, path.stem), default=None)
+    if best is None:
         raise RuntimeError(f"找不到载具 GRP：{vehicle}（本机未安装该载具模型资源）")
-    for grp in res_root.rglob("*.grp"):
-        if grp.stem.lower().endswith(suffix):
-            return grp
-    raise RuntimeError(f"找不到载具 GRP：{vehicle}")
+    score = name_affinity(vehicle, best.stem)
+    if score < 0.52:
+        raise RuntimeError(f"找不到载具 GRP：{vehicle}（本机未安装该载具模型资源）")
+    return best
 
 
 def pick_model_name(grp, vehicle):
@@ -84,9 +123,12 @@ def pick_model_name(grp, vehicle):
                 token in name.lower() for token in EXCLUDE
             ):
                 return name
-    for name in names:
-        if not any(token in name.lower() for token in EXCLUDE):
-            return name
+    candidates = [
+        name for name in names
+        if not any(token in name.lower() for token in EXCLUDE)
+    ]
+    if candidates:
+        return max(candidates, key=lambda name: name_affinity(vehicle, name))
     raise RuntimeError("GRP 中没有可用模型")
 
 
