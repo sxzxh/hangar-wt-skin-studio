@@ -1878,7 +1878,11 @@ class WarpaintApp {
     this.el.layerList.addEventListener('dragover', (event) => {
       if (!dragged) return;
       const row = event.target.closest('[data-drag-type]');
-      if (!row || row.dataset.dragType !== dragged.type) return;
+      if (!row) return;
+      const compatible =
+        row.dataset.dragType === dragged.type ||
+        (dragged.type === 'decal' && row.dataset.dragType === 'layer');
+      if (!compatible) return;
       event.preventDefault();
       event.dataTransfer.dropEffect = 'move';
       this.el.layerList
