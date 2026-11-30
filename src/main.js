@@ -4778,9 +4778,7 @@ class WarpaintApp {
     const list = this.el.decalObjectList;
     const layerList = this.el.layerDecalList;
     const decals = this.state.decals || [];
-    const layerCount = this.state.layers?.layers.length || 0;
     decals.forEach((decal, index) => {
-      if (!Number.isFinite(Number(decal.stackIndex))) decal.stackIndex = layerCount;
       if (decal.mesh) decal.mesh.renderOrder = 60 + index;
     });
     this.el.decalCount.textContent = String(decals.length);
