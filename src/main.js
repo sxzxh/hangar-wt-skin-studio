@@ -1482,7 +1482,7 @@ class WarpaintApp {
     this.el.partPickBtn?.classList.toggle('is-active', this.state.partPicking);
     this.viewer?.canvas.classList.toggle('is-part-picking', this.state.partPicking);
     if (this.state.partPicking) {
-      this.toasts.show('点击模型上的部件进行选择 · Esc 取消', 'info', 3000);
+      this.toasts.show('点击模型可连续多选部件 · 再点已选部件取消 · Esc 完成', 'info', 3600);
     }
   }
 
@@ -1507,8 +1507,7 @@ class WarpaintApp {
           this.toasts.show('没有点中部件，请再试一次', 'info', 2200);
           return;
         }
-        this.setPartPicking(false);
-        this.selectPart(partId);
+        this.selectPart(partId, { additive: true });
       },
       true,
     );
@@ -1678,8 +1677,10 @@ class WarpaintApp {
       this.state.selectedPartIds.add(partId);
     }
     if (this.state.selectedPartIds.size) {
-      this.state.activePartId = partId;
-      this.viewer?.setPartHighlight(this.state.modelData.faceParts, partId);
+      this.state.activePartId = this.state.selectedPartIds.has(partId)
+        ? partId
+        : [...this.state.selectedPartIds][0];
+      this.viewer?.setPartHighlight(this.state.modelData.faceParts, this.state.activePartId);
     } else {
       this.state.activePartId = null;
       this.viewer?.clearPartHighlight();
