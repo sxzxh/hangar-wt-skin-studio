@@ -2249,9 +2249,7 @@ class DynModel(RendInst):
 				):
 					continue
 				obj = mdl.newObject(name)
-				if self.geomNodeTree is not None and not any(
-					token in name.lower() for token in ("@root", "inside", "interior", "track")
-				):
+				if self.geomNodeTree is not None and "track" not in name.lower():
 					try:
 						obj.node = self.geomNodeTree.getNodeByName(name)
 						if obj.node is None:
