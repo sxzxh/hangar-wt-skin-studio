@@ -4823,7 +4823,7 @@ class WarpaintApp {
           </div>`,
       )
       .join('');
-    return `<div class="layer-section-label"><span>贴花层</span><small>最上层 · 点击定位</small></div>${rows}<div class="layer-section-label layer-section-label-paint"><span>涂装图层</span><small>由下到上</small></div>`;
+    return rows;
   }
 
   renderLayersPanel() {
