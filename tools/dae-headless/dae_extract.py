@@ -98,6 +98,20 @@ def find_dxp(res_root, grp, vehicle, explicit):
         return [path]
     prefix = grp.stem.split("_", 1)[0].lower()
     candidates = []
+    game_root = res_root.parents[2]
+    category = grp.parent.name
+    hq_dir = game_root / "content.hq" / "hq_tex" / "res" / f"hq_tex_{category}"
+    hq_vehicle = hq_dir / f"{grp.stem}.dxp.bin"
+    if hq_vehicle.exists():
+        candidates.append(hq_vehicle)
+    uhq_dir = game_root / "content.hq" / "uhq_vehicles" / "res" / f"uhq_vehicles_{category}"
+    uhq_vehicle = uhq_dir / f"{grp.stem}.dxp.bin"
+    if uhq_vehicle.exists():
+        candidates.append(uhq_vehicle)
+    uhq_air = game_root / "content.hq" / "uhq_aircraft" / "res" / f"uhq_aircraft_{grp.stem}.dxp.bin"
+    if uhq_air.exists():
+        candidates.append(uhq_air)
+
     gm_packs = list(grp.parent.glob("*_gm_bq.dxp.bin"))
     if gm_packs:
         candidates.extend(gm_packs)
@@ -118,10 +132,14 @@ def find_dxp(res_root, grp, vehicle, explicit):
         unique.values(),
         key=lambda p: (
             0
-            if "gm_bq" in p.name.lower()
+            if "uhq_" in p.name.lower()
             else 1
+            if "hq_tex_" in p.name.lower()
+            else 2
+            if "gm_bq" in p.name.lower()
+            else 3
             if "phys_tracks" in p.name.lower()
-            else 2,
+            else 4,
             len(p.name),
         ),
     )
