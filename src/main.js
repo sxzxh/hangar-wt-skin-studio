@@ -2022,6 +2022,7 @@ class WarpaintApp {
           const rect = row.getBoundingClientRect();
           const above = event.clientY < rect.top + rect.height / 2;
           decal.stackIndex = layerIndex + (above ? 1 : 0);
+          decal.stackPinned = true;
           this.markDirty(true);
           this.renderDecalObjects();
         }
@@ -2033,7 +2034,10 @@ class WarpaintApp {
           if (from >= 0 && target >= 0) {
             const [moved] = decals.splice(from, 1);
             const targetDecal = decals[Math.max(0, target > from ? target - 1 : target)];
-            if (targetDecal) moved.stackIndex = targetDecal.stackIndex;
+            if (targetDecal) {
+              moved.stackIndex = targetDecal.stackIndex;
+              moved.stackPinned = Boolean(targetDecal.stackPinned);
+            }
             decals.splice(target > from ? target - 1 : target, 0, moved);
             decals.forEach((entry, index) => {
               if (entry.mesh) entry.mesh.renderOrder = 60 + index;
@@ -5046,6 +5050,7 @@ class WarpaintApp {
   }
 
   decalStackPosition(decal, count) {
+    if (!decal?.stackPinned) return count;
     const value = Number(decal?.stackIndex);
     if (!Number.isFinite(value)) return count;
     return Math.max(0, Math.min(count, Math.round(value)));
