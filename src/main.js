@@ -836,7 +836,7 @@ class WarpaintApp {
     this.el.redoBtn?.addEventListener('click', () => this.redo());
     this.el.exportBtn?.addEventListener('click', () => this.openExportDialog());
     this.el.headerTemplateBtn?.addEventListener('click', () => {
-      if (!this.state.exporting) this.el.tankTemplateInput?.click();
+      if (!this.state.exporting) this.openCdkDialog();
     });
     this.el.headerImportBtn?.addEventListener('click', () => this.requestModelImport());
     this.el.importModelBtn?.addEventListener('click', () => this.requestModelImport());
