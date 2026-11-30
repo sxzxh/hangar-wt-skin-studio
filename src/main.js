@@ -1680,7 +1680,10 @@ class WarpaintApp {
       this.state.activePartId = this.state.selectedPartIds.has(partId)
         ? partId
         : [...this.state.selectedPartIds][0];
-      this.viewer?.setPartHighlight(this.state.modelData.faceParts, this.state.activePartId);
+      this.viewer?.setPartHighlights(
+        this.state.modelData.faceParts,
+        this.state.selectedPartIds,
+      );
     } else {
       this.state.activePartId = null;
       this.viewer?.clearPartHighlight();
@@ -1709,7 +1712,10 @@ class WarpaintApp {
     }
     if (this.state.selectedPartIds.size) {
       this.state.activePartId = [...this.state.selectedPartIds][0];
-      this.viewer?.setPartHighlight(this.state.modelData.faceParts, this.state.activePartId);
+      this.viewer?.setPartHighlights(
+        this.state.modelData.faceParts,
+        this.state.selectedPartIds,
+      );
     } else {
       this.state.activePartId = null;
       this.viewer?.clearPartHighlight();
@@ -1730,7 +1736,10 @@ class WarpaintApp {
     );
     this.state.activePartId = visible.length ? visible[0].id : null;
     if (this.state.activePartId != null) {
-      this.viewer?.setPartHighlight(this.state.modelData.faceParts, this.state.activePartId);
+      this.viewer?.setPartHighlights(
+        this.state.modelData.faceParts,
+        this.state.selectedPartIds,
+      );
     } else {
       this.viewer?.clearPartHighlight();
     }
@@ -3248,7 +3257,10 @@ class WarpaintApp {
     ) {
       this.state.activePartId = savedPartId;
       if (!this.state.selectedPartIds.size) this.state.selectedPartIds.add(savedPartId);
-      this.viewer?.setPartHighlight(project.model.faceParts, savedPartId);
+      this.viewer?.setPartHighlights(
+        project.model.faceParts,
+        this.state.selectedPartIds,
+      );
     }
     this.renderPartList();
     this.restoreProjectDecals(project.decals || []);
