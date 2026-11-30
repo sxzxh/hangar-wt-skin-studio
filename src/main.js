@@ -443,6 +443,7 @@ const IDS = {
   decalMapList: 'decalMapList',
   textureSaveBtn: 'textureSaveBtn',
   textureSaveTgaBtn: 'textureSaveTgaBtn',
+  textureFinalPreviewBtn: 'textureFinalPreviewBtn',
   modelFileInput: 'modelFileInput',
   modelFolderInput: 'modelFolderInput',
   projectFileInput: 'projectFileInput',
@@ -549,6 +550,7 @@ class WarpaintApp {
       historyBytes: 0,
       historyBusy: false,
       textureView: 'skin',
+      finalPreview: false,
       exportFormat: 'glb',
       tankTemplateId: 'auto',
       tankTemplateProfile: null,
@@ -2420,6 +2422,12 @@ class WarpaintApp {
         this.selectDecal(best.id);
         this.renderTextureDialog();
       }
+    });
+    this.el.textureFinalPreviewBtn?.addEventListener('click', () => {
+      this.toggleFinalPreview().catch((error) => {
+        console.error(error);
+        this.toasts.error(`最终预览失败：${error.message}`);
+      });
     });
     this.el.textureSaveBtn.addEventListener('click', async () => {
       if (!this.state.layers) return;
@@ -5373,6 +5381,30 @@ class WarpaintApp {
   // ---------------------------------------------------------------------
   // Export
   // ---------------------------------------------------------------------
+
+  async toggleFinalPreview() {
+    if (!this.state.layers || !this.viewer) return;
+    if (this.state.finalPreview) {
+      this.state.finalPreview = false;
+      this.viewer.attachTexture(this.state.layers.compositeCanvas);
+      if (this.viewer.decalGroup) this.viewer.decalGroup.visible = true;
+      if (this.el.textureFinalPreviewBtn) {
+        this.el.textureFinalPreviewBtn.innerHTML = `${icon('eye', 13)}<span>最终烘焙预览</span>`;
+        this.el.textureFinalPreviewBtn.classList.remove('accent');
+      }
+      this.toasts.show('已恢复实时预览', 'info', 1800);
+      return;
+    }
+    const baked = await this.buildExportCanvas();
+    this.state.finalPreview = true;
+    this.viewer.attachTexture(baked);
+    if (this.viewer.decalGroup) this.viewer.decalGroup.visible = false;
+    if (this.el.textureFinalPreviewBtn) {
+      this.el.textureFinalPreviewBtn.innerHTML = `${icon('eyeOff', 13)}<span>恢复实时预览</span>`;
+      this.el.textureFinalPreviewBtn.classList.add('accent');
+    }
+    this.toasts.show('当前显示最终烘焙效果，与游戏内贴图一致', 'info', 3000);
+  }
 
   async buildExportCanvas(onProgress = () => {}) {
     const size = this.state.textureSize;
