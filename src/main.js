@@ -449,6 +449,7 @@ const IDS = {
   textureSaveBtn: 'textureSaveBtn',
   textureSaveTgaBtn: 'textureSaveTgaBtn',
   textureFinalPreviewBtn: 'textureFinalPreviewBtn',
+  textureDirectPaintBtn: 'textureDirectPaintBtn',
   modelFileInput: 'modelFileInput',
   modelFolderInput: 'modelFolderInput',
   projectFileInput: 'projectFileInput',
@@ -558,6 +559,7 @@ class WarpaintApp {
       textureView: 'skin',
       finalPreview: false,
       decalResolution: 4096,
+      textureDirectPaint: false,
       exportFormat: 'glb',
       exportResolution: 4096,
       tankTemplateId: 'auto',
@@ -2508,7 +2510,90 @@ class WarpaintApp {
       this.selectDecal(row.dataset.decalMapId);
       this.renderTextureDialog();
     });
+    this.el.textureDirectPaintBtn?.addEventListener('click', () => {
+      this.state.textureDirectPaint = !this.state.textureDirectPaint;
+      this.el.textureDirectPaintBtn.classList.toggle('accent', this.state.textureDirectPaint);
+      this.el.textureDirectPaintBtn.innerHTML = `${icon(
+        this.state.textureDirectPaint ? 'brush' : 'brush',
+        13,
+      )}<span>${this.state.textureDirectPaint ? '退出 2D 直绘' : '2D 贴图直绘'}</span>`;
+      this.toasts.show(
+        this.state.textureDirectPaint
+          ? '2D 直绘已开启：在皮肤贴图上拖动即可绘制，选中素材时单击盖印'
+          : '已退出 2D 贴图直绘',
+        'info',
+        3000,
+      );
+    });
+    const pointOnTexture = (event) => {
+      const canvas = this.el.textureModalCanvas;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      return {
+        x: ((event.clientX - rect.left) / rect.width) * canvas.width,
+        y: ((event.clientY - rect.top) / rect.height) * canvas.height,
+        nx: (event.clientX - rect.left) / rect.width,
+        ny: (event.clientY - rect.top) / rect.height,
+      };
+    };
+    const draw2d = async (event, first) => {
+      if (!this.state.textureDirectPaint || this.state.textureView !== 'skin') return false;
+      const point = pointOnTexture(event);
+      const layer = this.state.layers?.active;
+      if (!point || !layer || layer.locked) {
+        if (layer?.locked) this.toasts.show('当前图层已锁定', 'info', 1800);
+        return false;
+      }
+      const ctx = layer.canvas.getContext('2d');
+      const size = layer.canvas.width;
+      const asset = this.getActiveStampAsset();
+      if (first && asset) {
+        const image = await this.assetLibrary.getImage(asset);
+        if (image) {
+          const width = Math.max(8, (this.state.brush.size / 800) * size);
+          const height = width * ((image.height || 1) / Math.max(1, image.width || 1));
+          ctx.save();
+          ctx.globalAlpha = this.state.brush.opacity / 100;
+          ctx.drawImage(image, point.nx * size - width / 2, point.ny * size - height / 2, width, height);
+          ctx.restore();
+        }
+      } else {
+        const radius = Math.max(1, (this.state.brush.size / 800) * size * 0.5);
+        ctx.save();
+        ctx.globalAlpha = this.state.brush.opacity / 100;
+        ctx.fillStyle = this.state.color || '#e8b15a';
+        ctx.beginPath();
+        ctx.arc(point.nx * size, point.ny * size, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      this.state.layers.emitComposite();
+      this.markDirty(true);
+      this.renderTextureDialog();
+      return true;
+    };
+    this.el.textureModalCanvas?.addEventListener('pointerdown', (event) => {
+      if (!this.state.textureDirectPaint || this.state.textureView !== 'skin') return;
+      if (event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this._texturePainting = true;
+      this.el.textureModalCanvas.setPointerCapture?.(event.pointerId);
+      draw2d(event, true);
+    });
+    this.el.textureModalCanvas?.addEventListener('pointermove', (event) => {
+      if (!this._texturePainting) return;
+      event.preventDefault();
+      draw2d(event, false);
+    });
+    this.el.textureModalCanvas?.addEventListener('pointerup', () => {
+      this._texturePainting = false;
+    });
+    this.el.textureModalCanvas?.addEventListener('pointercancel', () => {
+      this._texturePainting = false;
+    });
     this.el.textureModalCanvas?.addEventListener('click', (event) => {
+      if (this.state.textureDirectPaint) return;
       if (!['skin', 'decal', 'uv'].includes(this.state.textureView)) return;
       const rect = this.el.textureModalCanvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
