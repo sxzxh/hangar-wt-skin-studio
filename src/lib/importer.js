@@ -359,14 +359,17 @@ function collectDrawCalls(scene) {
   scene.traverse((object) => {
     if (!object.isMesh || !object.geometry) return;
     meshCount += 1;
-    let partIndex = partLookup.get(object);
+    const sourceName =
+      cleanDisplayName(object.name) ||
+      cleanDisplayName(object.parent?.name) ||
+      `部件 ${parts.length + 1}`;
+    // OBJ/GLTF importers may split one Blender object into several meshes or
+    // material groups that all carry the same object name. Blender's outliner
+    // still shows one object, so merge them by authored object name.
+    let partIndex = partLookup.get(sourceName);
     if (partIndex === undefined) {
-      const sourceName =
-        cleanDisplayName(object.name) ||
-        cleanDisplayName(object.parent?.name) ||
-        `部件 ${parts.length + 1}`;
       partIndex = parts.length;
-      partLookup.set(object, partIndex);
+      partLookup.set(sourceName, partIndex);
       parts.push({
         id: partIndex,
         name: sourceName,
