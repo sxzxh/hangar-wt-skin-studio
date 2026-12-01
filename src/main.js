@@ -239,6 +239,7 @@ const IDS = {
   partSelectAllBtn: 'partSelectAllBtn',
   partClearSelectionBtn: 'partClearSelectionBtn',
   partHideSelectedBtn: 'partHideSelectedBtn',
+  partIsolateBtn: 'partIsolateBtn',
   partShowAllBtn: 'partShowAllBtn',
   panelKicker: 'panelKicker',
   panelTitle: 'panelTitle',
@@ -1451,6 +1452,7 @@ class WarpaintApp {
     this.el.partSelectAllBtn?.addEventListener('click', () => this.selectAllVisibleParts());
     this.el.partClearSelectionBtn?.addEventListener('click', () => this.clearPartSelection());
     this.el.partHideSelectedBtn?.addEventListener('click', () => this.hideSelectedParts());
+    this.el.partIsolateBtn?.addEventListener('click', () => this.isolateSelectedParts());
     this.el.partHideCategoryBtn?.addEventListener('click', () => {
       this.hidePartCategory(this.state.partCategoryFilter || 'all');
     });
@@ -1765,6 +1767,25 @@ class WarpaintApp {
     this.viewer?.clearPartHighlight();
     this.syncPartVisibility();
     this.toasts.show(`已隐藏 ${count} 个部件`, 'info', 2000);
+  }
+
+  isolateSelectedParts() {
+    if (!this.state.selectedPartIds?.size) {
+      this.toasts.show('请先选择部件', 'info', 1800);
+      return;
+    }
+    const parts = this.state.modelData?.parts || [];
+    this.state.hiddenPartIds = new Set(
+      parts
+        .filter((part) => !this.state.selectedPartIds.has(part.id))
+        .map((part) => part.id),
+    );
+    this.syncPartVisibility();
+    this.toasts.show(
+      `仅显示 ${this.state.selectedPartIds.size} 个选中部件，点“显示全部”恢复`,
+      'info',
+      2600,
+    );
   }
 
   clearPartSelection() {
