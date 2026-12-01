@@ -610,6 +610,7 @@ class WarpaintApp {
       partBoxSelecting: false,
       partSelectionLocked: false,
       filterHiddenPartIds: new Set(),
+      collapsedPartGroups: new Set(),
     };
     this.toasts = new Toasts(this.el.toastStack);
     this.assetLibrary = null;
@@ -1444,6 +1445,31 @@ class WarpaintApp {
 
   bindPartControls() {
     this.el.partList?.addEventListener('click', (event) => {
+      const groupToggle = event.target.closest('[data-part-group-toggle]');
+      if (groupToggle) {
+        event.preventDefault();
+        event.stopPropagation();
+        const id = groupToggle.dataset.partGroupToggle;
+        if (!this.state.collapsedPartGroups) this.state.collapsedPartGroups = new Set();
+        if (this.state.collapsedPartGroups.has(id)) this.state.collapsedPartGroups.delete(id);
+        else this.state.collapsedPartGroups.add(id);
+        this.renderPartList();
+        return;
+      }
+      const groupEye = event.target.closest('[data-part-group-eye]');
+      if (groupEye) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.togglePartGroupVisibility(groupEye.dataset.partGroupEye);
+        return;
+      }
+      const groupCheck = event.target.closest('[data-part-group-check]');
+      if (groupCheck) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.togglePartGroupSelection(groupCheck.dataset.partGroupCheck);
+        return;
+      }
       const eye = event.target.closest('[data-part-eye]');
       if (eye) {
         event.preventDefault();
@@ -1761,24 +1787,88 @@ class WarpaintApp {
       list.innerHTML = '<div class="layer-empty">没有匹配的部件</div>';
       return;
     }
-    list.innerHTML = filtered
-      .map((part) => {
+    const groups = new Map();
+    for (const part of filtered) {
+      const id = part.category || 'other';
+      if (!groups.has(id)) groups.set(id, []);
+      groups.get(id).push(part);
+    }
+    const ordered = PART_CATEGORIES.filter((item) => groups.has(item.id));
+    const rows = [
+      `<div class="outliner-root"><span class="outliner-arrow">▾</span>${icon('folderOpen', 12)}<b>场景集合</b><small>Scene Collection</small></div>`,
+      `<div class="outliner-root outliner-collection"><span class="outliner-arrow">▾</span>${icon('folderOpen', 12)}<b>Collection</b><small>${filtered.length} 个对象</small></div>`,
+    ];
+    for (const category of ordered) {
+      const items = groups.get(category.id);
+      const collapsed = this.state.collapsedPartGroups?.has(category.id);
+      const allHidden = items.every((part) => hidden.has(part.id));
+      const allSelected = items.every((part) => selected.has(part.id));
+      rows.push(`
+        <div class="outliner-group" data-part-group="${category.id}">
+          <button class="outliner-arrow" data-part-group-toggle="${category.id}" title="展开/折叠">${collapsed ? '▸' : '▾'}</button>
+          <span class="outliner-icon" style="--part-color:${category.color}">${icon('folderOpen', 12)}</span>
+          <b>${category.label}</b>
+          <small>${items.length}</small>
+          <input type="checkbox" class="part-row-check" data-part-group-check="${category.id}" ${allSelected ? 'checked' : ''} title="选择整组" />
+          <button class="part-eye" data-part-group-eye="${category.id}" title="${allHidden ? '显示整组' : '隐藏整组'}">${icon(allHidden ? 'eyeOff' : 'eye', 12)}</button>
+        </div>`);
+      if (collapsed) continue;
+      for (const part of items) {
         const isHidden = hidden.has(part.id);
         const isSelected = selected.has(part.id);
-        const category = categoryInfo(part.category || 'other');
-        return `
-          <div class="part-row${isSelected || part.id === this.state.activePartId ? ' is-active' : ''}${isHidden ? ' is-part-hidden' : ''}" data-part-id="${part.id}" title="${escapeHtml(part.name)}">
-            <input type="checkbox" class="part-row-check" data-part-check="${part.id}" ${isSelected ? 'checked' : ''} />
-            <span class="part-row-index">${String(part.id + 1).padStart(2, '0')}</span>
-            <span class="part-row-copy">
-              <b>${escapeHtml(part.name)}</b>
-              <small><i class="part-type-dot" style="--part-color:${category.color}"></i>${category.label}</small>
-            </span>
+        rows.push(`
+          <div class="part-row outliner-object${isSelected || part.id === this.state.activePartId ? ' is-active' : ''}${isHidden ? ' is-part-hidden' : ''}" data-part-id="${part.id}" title="${escapeHtml(part.name)}">
+            <span class="outliner-arrow-spacer"></span>
+            <span class="outliner-icon outliner-mesh-icon" style="--part-color:${category.color}">${icon('box', 11)}</span>
+            <span class="outliner-name">${escapeHtml(part.name)}</span>
             <span class="part-row-faces">${formatNumber(part.faceCount)} 面</span>
+            <input type="checkbox" class="part-row-check" data-part-check="${part.id}" ${isSelected ? 'checked' : ''} title="选择此对象" />
             <button class="part-eye" data-part-eye="${part.id}" title="${isHidden ? '显示此部件' : '隐藏此部件'}">${icon(isHidden ? 'eyeOff' : 'eye', 12)}</button>
-          </div>`;
-      })
-      .join('');
+          </div>`);
+      }
+    }
+    list.innerHTML = rows.join('');
+  }
+
+  partGroupParts(categoryId) {
+    return (this.state.modelData?.parts || []).filter(
+      (part) => part.faceCount > 0 && (part.category || 'other') === categoryId,
+    );
+  }
+
+  togglePartGroupVisibility(categoryId) {
+    const items = this.partGroupParts(categoryId);
+    if (!items.length) return;
+    const allHidden = items.every((part) => this.state.hiddenPartIds.has(part.id));
+    for (const part of items) {
+      if (allHidden) this.state.hiddenPartIds.delete(part.id);
+      else this.state.hiddenPartIds.add(part.id);
+    }
+    this.syncPartVisibility();
+    this.renderPartList();
+    this.toasts.show(
+      `${allHidden ? '已显示' : '已隐藏'}「${categoryInfo(categoryId).label}」${items.length} 个对象`,
+      'info',
+      2000,
+    );
+  }
+  togglePartGroupSelection(categoryId) {
+    const items = this.partGroupParts(categoryId);
+    if (!items.length) return;
+    if (!this.state.selectedPartIds) this.state.selectedPartIds = new Set();
+    const allSelected = items.every((part) => this.state.selectedPartIds.has(part.id));
+    for (const part of items) {
+      if (allSelected) this.state.selectedPartIds.delete(part.id);
+      else if (!this.state.hiddenPartIds.has(part.id)) this.state.selectedPartIds.add(part.id);
+    }
+    if (this.state.selectedPartIds.size) {
+      this.state.activePartId = [...this.state.selectedPartIds][0];
+      this.viewer?.setPartHighlights(this.state.modelData.faceParts, this.state.selectedPartIds);
+    } else {
+      this.state.activePartId = null;
+      this.viewer?.clearPartHighlight();
+    }
+    this.renderPartList();
   }
 
   togglePartHidden(partId) {

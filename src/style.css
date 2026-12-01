@@ -1430,6 +1430,85 @@ body.is-dragging-asset * {
 .part-list::-webkit-scrollbar-thumb {
   background: rgba(224, 169, 78, 0.25);
 }
+.outliner-root,
+.outliner-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 2px 6px;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 8px;
+}
+.outliner-root {
+  color: var(--muted);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+.outliner-root b,
+.outliner-group b {
+  overflow: hidden;
+  color: var(--text-soft);
+  font-family: var(--font-ui);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.outliner-root small,
+.outliner-group small {
+  color: var(--muted);
+  font-size: 7px;
+}
+.outliner-root small {
+  margin-left: auto;
+}
+.outliner-group {
+  border-top: 1px solid rgba(255, 255, 255, 0.035);
+  background: rgba(255, 255, 255, 0.015);
+}
+.outliner-group .part-row-check,
+.outliner-object .part-row-check {
+  margin-left: auto;
+}
+.outliner-arrow,
+.outliner-arrow-spacer {
+  width: 12px;
+  flex: 0 0 12px;
+  color: var(--muted);
+  font-size: 9px;
+  text-align: center;
+}
+.outliner-arrow {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.outliner-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--part-color, var(--accent));
+}
+.outliner-mesh-icon {
+  opacity: 0.85;
+}
+.outliner-object {
+  padding-left: 24px;
+}
+.outliner-name {
+  overflow: hidden;
+  flex: 1;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.outliner-object.is-active .outliner-name {
+  color: var(--accent-bright);
+}
+.outliner-object .part-row-faces {
+  flex: 0 0 auto;
+}
 .part-row {
   display: flex;
   align-items: center;
