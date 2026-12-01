@@ -535,22 +535,120 @@ function splitPartsByConnectivity({ parts, partIndices, positions, faceCount }) 
       for (const face of faces) nextIndices[face] = id;
       continue;
     }
-    const keep = components.filter((group) => group.length >= 20);
-    const small = components.filter((group) => group.length < 20);
-    const targets = keep.length ? keep : [components[0]];
-    const merged = targets.map((group) => [...group]);
-    for (const group of small) {
-      merged[0].push(...group);
+    const boxes = components.map((group) => {
+      const box = {
+        min: [Infinity, Infinity, Infinity],
+        max: [-Infinity, -Infinity, -Infinity],
+      };
+      for (const face of group) {
+        const offset = face * 9;
+        for (let corner = 0; corner < 3; corner += 1) {
+          for (let axis = 0; axis < 3; axis += 1) {
+            const value = positions[offset + corner * 3 + axis];
+            if (value < box.min[axis]) box.min[axis] = value;
+            if (value > box.max[axis]) box.max[axis] = value;
+          }
+        }
+      }
+      return box;
+    });
+    const partBox = boxes.reduce(
+      (box, item) => ({
+        min: box.min.map((value, axis) => Math.min(value, item.min[axis])),
+        max: box.max.map((value, axis) => Math.max(value, item.max[axis])),
+      }),
+      { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] },
+    );
+    const diagonal = Math.hypot(
+      partBox.max[0] - partBox.min[0],
+      partBox.max[1] - partBox.min[1],
+      partBox.max[2] - partBox.min[2],
+    );
+    const gap = Math.max(0.004, diagonal * 0.012);
+    const clusterParent = new Int32Array(components.length);
+    for (let i = 0; i < components.length; i += 1) clusterParent[i] = i;
+    const clusterFind = (value) => {
+      let root = value;
+      while (clusterParent[root] !== root) root = clusterParent[root];
+      while (clusterParent[value] !== root) {
+        const next = clusterParent[value];
+        clusterParent[value] = root;
+        value = next;
+      }
+      return root;
+    };
+    const clusterUnion = (a, b) => {
+      const ra = clusterFind(a);
+      const rb = clusterFind(b);
+      if (ra !== rb) clusterParent[rb] = ra;
+    };
+    for (let i = 0; i < boxes.length; i += 1) {
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        const a = boxes[i];
+        const b = boxes[j];
+        let overlap = true;
+        for (let axis = 0; axis < 3; axis += 1) {
+          if (a.max[axis] + gap < b.min[axis] || b.max[axis] + gap < a.min[axis]) {
+            overlap = false;
+            break;
+          }
+        }
+        if (overlap) clusterUnion(i, j);
+      }
     }
-    merged.forEach((group, index) => {
+    let clusters = new Map();
+    for (let i = 0; i < components.length; i += 1) {
+      const root = clusterFind(i);
+      if (!clusters.has(root)) clusters.set(root, { faces: [], box: boxes[i] });
+      const cluster = clusters.get(root);
+      cluster.faces.push(...components[i]);
+      cluster.box = {
+        min: cluster.box.min.map((value, axis) => Math.min(value, boxes[i].min[axis])),
+        max: cluster.box.max.map((value, axis) => Math.max(value, boxes[i].max[axis])),
+      };
+    }
+    let clusterList = [...clusters.values()];
+    while (clusterList.length > 8) {
+      clusterList.sort((a, b) => a.faces.length - b.faces.length);
+      const [smallest] = clusterList.splice(0, 1);
+      let best = 0;
+      let bestDistance = Infinity;
+      for (let i = 0; i < clusterList.length; i += 1) {
+        const center = clusterList[i].box;
+        const distance = Math.hypot(
+          (center.min[0] + center.max[0]) / 2 -
+            (smallest.box.min[0] + smallest.box.max[0]) / 2,
+          (center.min[1] + center.max[1]) / 2 -
+            (smallest.box.min[1] + smallest.box.max[1]) / 2,
+          (center.min[2] + center.max[2]) / 2 -
+            (smallest.box.min[2] + smallest.box.max[2]) / 2,
+        );
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = i;
+        }
+      }
+      clusterList[best].faces.push(...smallest.faces);
+      clusterList[best].box = {
+        min: clusterList[best].box.min.map((value, axis) =>
+          Math.min(value, smallest.box.min[axis]),
+        ),
+        max: clusterList[best].box.max.map((value, axis) =>
+          Math.max(value, smallest.box.max[axis]),
+        ),
+      };
+    }
+    clusterList.sort((a, b) => b.faces.length - a.faces.length);
+    clusterList.forEach((cluster, index) => {
       const id = nextParts.length;
       nextParts.push({
         ...base,
         id,
-        name: merged.length > 1 ? `${base.name} · 块 ${index + 1}` : base.name,
-        faceCount: group.length,
+        name:
+          clusterList.length > 1 ? `${base.name} · 块 ${index + 1}` : base.name,
+        faceCount: cluster.faces.length,
       });
-      for (const face of group) nextIndices[face] = id;
+      for (const face of cluster.faces) nextIndices[face] = id;
     });
   }
   return { parts: nextParts, partIndices: nextIndices };
@@ -678,13 +776,20 @@ function flattenScene(scene) {
     faceCount,
   });
 
+  const connectivity = splitPartsByConnectivity({
+    parts: split.parts,
+    partIndices: split.partIndices,
+    positions: usedPositions,
+    faceCount,
+  });
+
   return {
     positions: usedPositions,
     uvs: uvs.subarray(0, faceCount * 6),
     materialIndices: materialIndices.subarray(0, faceCount),
     materials,
-    parts: split.parts,
-    partIndices: split.partIndices.subarray(0, faceCount),
+    parts: connectivity.parts,
+    partIndices: connectivity.partIndices.subarray(0, faceCount),
     faceCount,
     meshCount,
     sourceHasUv,
