@@ -594,6 +594,7 @@ class WarpaintApp {
       partPicking: false,
       partBoxSelecting: false,
       partSelectionLocked: false,
+      filterHiddenPartIds: new Set(),
     };
     this.toasts = new Toasts(this.el.toastStack);
     this.assetLibrary = null;
@@ -732,6 +733,7 @@ class WarpaintApp {
         if (!faceParts) return true;
         const partId = faceParts[faceIndex];
         if (this.state.hiddenPartIds?.has(partId)) return false;
+        if (this.state.filterHiddenPartIds?.has(partId)) return false;
         const selected = this.state.selectedPartIds;
         if (selected?.size) return selected.has(partId);
         const activePart = this.state.activePartId;
@@ -1449,10 +1451,12 @@ class WarpaintApp {
     this.el.partSearch?.addEventListener('input', () => {
       this.state.partFilter = this.el.partSearch.value || '';
       this.renderPartList();
+      this.applyPartFilter();
     });
     this.el.partCategorySelect?.addEventListener('change', () => {
       this.state.partCategoryFilter = this.el.partCategorySelect.value || 'all';
       this.renderPartList();
+      this.applyPartFilter();
     });
     this.el.partSelectAllBtn?.addEventListener('click', () => this.selectAllVisibleParts());
     this.el.partClearSelectionBtn?.addEventListener('click', () => this.clearPartSelection());
@@ -1792,21 +1796,59 @@ class WarpaintApp {
   }
 
   showAllParts() {
-    if (!this.state.hiddenPartIds.size) return;
+    const hadFilter =
+      (this.state.partCategoryFilter || 'all') !== 'all' ||
+      Boolean(String(this.state.partFilter || '').trim()) ||
+      Boolean(this.state.filterHiddenPartIds?.size);
+    if (!this.state.hiddenPartIds.size && !hadFilter) return;
     this.state.hiddenPartIds.clear();
+    this.state.filterHiddenPartIds = new Set();
+    this.state.partFilter = '';
+    this.state.partCategoryFilter = 'all';
+    if (this.el.partSearch) this.el.partSearch.value = '';
+    if (this.el.partCategorySelect) this.el.partCategorySelect.value = 'all';
     this.syncPartVisibility();
+    this.renderPartList();
     this.toasts.show('已显示全部部件', 'info', 1800);
   }
 
+  applyPartFilter() {
+    const parts = (this.state.modelData?.parts || []).filter((part) => part.faceCount > 0);
+    const category = this.state.partCategoryFilter || 'all';
+    const filter = String(this.state.partFilter || '').trim().toLowerCase();
+    const active = category !== 'all' || Boolean(filter);
+    this.state.filterHiddenPartIds = new Set();
+    if (active) {
+      for (const part of parts) {
+        const categoryMatch =
+          category === 'all' || (part.category || 'other') === category;
+        const nameMatch = !filter || part.name.toLowerCase().includes(filter);
+        if (!categoryMatch || !nameMatch) {
+          this.state.filterHiddenPartIds.add(part.id);
+        }
+      }
+    }
+    this.syncPartVisibility();
+    if (active) {
+      this.toasts.show(
+        `筛选显示 ${parts.length - this.state.filterHiddenPartIds.size} 个部件 · 显示全部可恢复`,
+        'info',
+        2200,
+      );
+    }
+  }
+
   syncPartVisibility() {
-    this.viewer?.setPartVisibility(
-      this.state.hiddenPartIds,
-      this.state.modelData?.faceParts,
-    );
+    const hidden = new Set([
+      ...(this.state.hiddenPartIds || []),
+      ...(this.state.filterHiddenPartIds || []),
+    ]);
+    this.viewer?.setPartVisibility(hidden, this.state.modelData?.faceParts);
     this.rebuildDecals();
     if (
       this.state.activePartId != null &&
-      this.state.hiddenPartIds.has(this.state.activePartId)
+      (this.state.hiddenPartIds.has(this.state.activePartId) ||
+        this.state.filterHiddenPartIds?.has(this.state.activePartId))
     ) {
       this.state.activePartId = null;
       this.viewer?.clearPartHighlight();
@@ -1955,6 +1997,7 @@ class WarpaintApp {
     this.state.partFilter = '';
     this.state.partCategoryFilter = 'all';
     this.state.hiddenPartIds = new Set();
+    this.state.filterHiddenPartIds = new Set();
     this.state.selectedPartIds = new Set();
     this.setPartPicking(false);
     if (this.el.partSearch) this.el.partSearch.value = '';
