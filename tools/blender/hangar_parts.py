@@ -169,6 +169,101 @@ class HANGAR_OT_select_group(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class HANGAR_OT_import_model(bpy.types.Operator):
+    bl_idname = "hangar.import_model"
+    bl_label = "导入模型"
+    bl_options = {"REGISTER", "UNDO"}
+
+    filepath: bpy.props.StringProperty(subtype="FILE_PATH")
+    filter_glob: bpy.props.StringProperty(
+        default="*.obj;*.glb;*.gltf;*.stl;*.fbx", options={"HIDDEN"}
+    )
+
+    def execute(self, context):
+        name = self.filepath.lower()
+        try:
+            if name.endswith(".obj"):
+                bpy.ops.wm.obj_import(
+                    filepath=self.filepath,
+                    use_split_objects=True,
+                    use_split_groups=True,
+                )
+            elif name.endswith((".glb", ".gltf")):
+                bpy.ops.import_scene.gltf(filepath=self.filepath)
+            elif name.endswith(".stl"):
+                bpy.ops.wm.stl_import(filepath=self.filepath)
+            elif name.endswith(".fbx"):
+                bpy.ops.import_scene.fbx(filepath=self.filepath)
+            else:
+                self.report({"ERROR"}, "不支持的模型格式")
+                return {"CANCELLED"}
+        except Exception as error:
+            self.report({"ERROR"}, f"导入失败：{error}")
+            return {"CANCELLED"}
+        return {"FINISHED"}
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self)
+        return {"RUNNING_MODAL"}
+
+
+class HANGAR_OT_export_model(bpy.types.Operator):
+    bl_idname = "hangar.export_model"
+    bl_label = "导出模型"
+    bl_options = {"REGISTER"}
+
+    filepath: bpy.props.StringProperty(subtype="FILE_PATH")
+    export_format: bpy.props.EnumProperty(
+        items=[("OBJ", "OBJ", ""), ("GLB", "GLB", "")]
+    )
+    filter_glob: bpy.props.StringProperty(default="*.obj;*.glb", options={"HIDDEN"})
+
+    def execute(self, context):
+        if self.export_format == "OBJ":
+            bpy.ops.wm.obj_export(filepath=self.filepath, export_materials=True)
+        else:
+            bpy.ops.export_scene.gltf(filepath=self.filepath, export_format="GLB")
+        return {"FINISHED"}
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self)
+        return {"RUNNING_MODAL"}
+
+
+class HANGAR_OT_select_all_meshes(bpy.types.Operator):
+    bl_idname = "hangar.select_all_meshes"
+    bl_label = "选择全部网格"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        for obj in context.scene.objects:
+            if obj.type == "MESH" and not obj.hide_viewport:
+                obj.select_set(True)
+        return {"FINISHED"}
+
+
+class HANGAR_PT_workbench(bpy.types.Panel):
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "HANGAR"
+    bl_label = "HANGAR 工作台"
+
+    def draw(self, context):
+        layout = self.layout
+        meshes = [obj for obj in context.scene.objects if obj.type == "MESH"]
+        box = layout.box()
+        box.label(text=f"网格对象：{len(meshes)}")
+        vertices = sum(len(obj.data.vertices) for obj in meshes)
+        triangles = sum(len(obj.data.loop_triangles) for obj in meshes)
+        box.label(text=f"顶点：{vertices:,}  三角面：{triangles:,}")
+        row = layout.row(align=True)
+        row.operator("hangar.import_model", text="导入模型", icon="IMPORT")
+        row.operator("hangar.export_model", text="导出模型", icon="EXPORT")
+        row = layout.row(align=True)
+        row.operator("hangar.select_all_meshes", text="选择全部网格", icon="SELECT_ALL")
+        row.operator("hangar.show_all", text="显示全部", icon="HIDE_OFF")
+
+
 class VIEW3D_PT_hangar_parts(bpy.types.Panel):
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"

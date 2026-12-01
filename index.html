@@ -210,7 +210,35 @@
                 <span data-icon="folderOpen"></span><span>导入 STL / OBJ / GLTF 模型</span>
               </button>
               <button class="btn btn-wide btn-outline" id="openBlenderBtn">
-                <span data-icon="box"></span><span>在 Blender 中编辑部件</span>
+                <span data-icon="box"></span><span>Blender 内核导入模型</span>
+              </button>
+              <button class="btn btn-wide btn-outline" id="blenderExportBtn">
+                <span data-icon="download"></span><span>Blender 导出模型</span>
+              </button>
+              <button class="btn btn-wide btn-outline" id="blenderPullBtn">
+                <span data-icon="refresh"></span><span>从 Blender 拉取状态</span>
+              </button>
+              <button class="btn btn-wide btn-outline" id="blenderReloadMeshBtn">
+                <span data-icon="refresh"></span><span>从 Blender 重载模型</span>
+              </button>
+              <div class="field-row">
+                <label for="blenderModelOp">建模操作</label>
+                <select class="select" id="blenderModelOp">
+                  <option value="triangulate">三角化</option>
+                  <option value="shade_smooth">平滑着色</option>
+                  <option value="shade_flat">平直着色</option>
+                  <option value="recalc_normals">重算法线</option>
+                  <option value="merge_distance">按距离合并顶点</option>
+                  <option value="subdivide">细分一级</option>
+                  <option value="bevel">倒角</option>
+                  <option value="solidify">加厚</option>
+                  <option value="mirror">镜像 X</option>
+                  <option value="decimate">减面 50%</option>
+                  <option value="apply_transform">应用对象变换</option>
+                </select>
+              </div>
+              <button class="btn btn-wide btn-outline" id="blenderModelOpBtn">
+                <span data-icon="grid"></span><span>在 Blender 中执行并重载</span>
               </button>
               <p class="tiny-note">OBJ 可连同 MTL 与贴图、GLTF 可连同 BIN 与贴图一起多选或拖入。</p>
             </div>
@@ -732,7 +760,7 @@
           <span><kbd>E</kbd> 橡皮</span>
           <span><kbd>[</kbd><kbd>]</kbd> 大小</span>
           <span><kbd>Ctrl</kbd><kbd>Z</kbd> 撤销</span>
-          <span class="version-tag">v1.3.0</span>
+          <span class="version-tag">v1.3.1</span>
         </div>
       </footer>
     </div>
@@ -958,7 +986,7 @@
           </div>
           <div class="help-foot">
             <span>兼容性：STL / OBJ+MTL / GLTF 2.0 / GLB 2.0</span>
-            <span>HANGAR WT SKIN STUDIO · v1.3.0</span>
+            <span>HANGAR WT SKIN STUDIO · v1.3.1</span>
           </div>
         </div>
         <div class="modal-foot">
@@ -1011,6 +1039,7 @@
             <div class="decal-map-list" id="decalMapList"></div>
             <button class="btn btn-outline btn-wide" id="textureSaveBtn"><span data-icon="download"></span><span>保存 PNG 贴图</span></button>
             <button class="btn btn-outline btn-wide" id="textureSaveTgaBtn"><span data-icon="download"></span><span>保存 TGA 贴图</span></button>
+            <button class="btn btn-outline btn-wide" id="textureSyncBlenderBtn"><span data-icon="box"></span><span>同步贴图到 Blender</span></button>
             <button class="btn btn-outline btn-wide" id="textureDirectPaintBtn"><span data-icon="brush"></span><span>2D 贴图直绘</span></button>
             <button class="btn btn-outline btn-wide" id="textureFinalPreviewBtn"><span data-icon="eye"></span><span>最终烘焙预览</span></button>
             <p class="tiny-note">“最终烘焙预览”会把贴花按导出分辨率压进皮肤贴图，显示效果与游戏内一致。</p>

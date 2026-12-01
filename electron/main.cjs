@@ -261,7 +261,7 @@ async function createWindow() {
     minHeight: 700,
     show: false,
     backgroundColor: '#0c0e0e',
-    title: 'HANGAR — 战雷涂装工坊 v1.3.0',
+    title: 'HANGAR — 战雷涂装工坊 v1.3.1',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     autoHideMenuBar: true,
     webPreferences: {
@@ -864,6 +864,302 @@ function registerIpc() {
     });
     child.unref();
     return { ok: true, blender: blenderExe, addon: addonTarget };
+  });
+
+  ipcMain.handle('hangar:blender-scene-import', async () => {
+    const blenderDir = process.env.HANGAR_BLENDER_DIR || 'H:\\blander';
+    const blenderExe = path.join(blenderDir, 'blender.exe');
+    if (!fs.existsSync(blenderExe)) throw new Error(`找不到 Blender：${blenderExe}`);
+    const script = app.isPackaged
+      ? path.join(process.resourcesPath, 'blender-addon', 'hangar_scene.py')
+      : path.join(__dirname, '..', 'tools', 'blender', 'hangar_scene.py');
+    const picked = await dialog.showOpenDialog(mainWindow, {
+      title: '选择模型交给 Blender 导入',
+      properties: ['openFile'],
+      filters: [
+        { name: '模型', extensions: ['obj', 'glb', 'gltf', 'stl', 'fbx'] },
+      ],
+    });
+    if (picked.canceled || !picked.filePaths[0]) return { canceled: true };
+    const source = picked.filePaths[0];
+    const sessionDir = path.join(app.getPath('userData'), 'blender-sessions');
+    await fsp.mkdir(sessionDir, { recursive: true });
+    const sessionId = `hangar-${Date.now()}`;
+    const target = path.join(sessionDir, `${sessionId}.glb`);
+    const blendTarget = path.join(sessionDir, `${sessionId}.blend`);
+    const stdout = await new Promise((resolve, reject) => {
+      const child = spawn(
+        blenderExe,
+        ['-b', '--factory-startup', '--python', script, '--', source, target, blendTarget],
+        { windowsHide: true },
+      );
+      let output = '';
+      let errorOutput = '';
+      child.stdout.on('data', (chunk) => { output += chunk.toString(); });
+      child.stderr.on('data', (chunk) => { errorOutput += chunk.toString(); });
+      child.on('error', reject);
+      child.on('close', (code) => {
+        if (code === 0) resolve(output);
+        else reject(new Error(errorOutput.slice(-2000) || `Blender 退出码 ${code}`));
+      });
+    });
+    if (!fs.existsSync(target)) throw new Error('Blender 没有输出 GLB');
+    const marker = stdout.match(/HANGAR_SCENE_JSON=(.+)/);
+    const summary = marker ? JSON.parse(marker[1]) : { objects: [] };
+    const bytes = await fsp.readFile(target);
+    await fsp.unlink(target).catch(() => {});
+    return {
+      canceled: false,
+      name: path.basename(source),
+      objects: summary.objects,
+      data: bytes,
+      scenePath: blendTarget,
+    };
+  });
+
+  ipcMain.handle('hangar:blender-scene-hide', async (_event, payload = {}) => {
+    const blenderDir = process.env.HANGAR_BLENDER_DIR || 'H:\\blander';
+    const blenderExe = path.join(blenderDir, 'blender.exe');
+    const scenePath = String(payload.scenePath || '');
+    if (!scenePath || !fs.existsSync(scenePath)) {
+      return { ok: false, reason: 'missing-scene' };
+    }
+    const script = app.isPackaged
+      ? path.join(process.resourcesPath, 'blender-addon', 'hangar_scene_hide.py')
+      : path.join(__dirname, '..', 'tools', 'blender', 'hangar_scene_hide.py');
+    const payloadPath = path.join(app.getPath('temp'), `hangar-hide-${Date.now()}.json`);
+    await fsp.writeFile(
+      payloadPath,
+      JSON.stringify({ hidden: payload.hidden || [] }),
+      'utf8',
+    );
+    await new Promise((resolve, reject) => {
+      const child = spawn(
+        blenderExe,
+        ['-b', scenePath, '--python', script, '--', payloadPath],
+        { windowsHide: true },
+      );
+      let errorOutput = '';
+      child.stderr.on('data', (chunk) => { errorOutput += chunk.toString(); });
+      child.on('error', reject);
+      child.on('close', (code) => {
+        if (code === 0) resolve();
+        else reject(new Error(errorOutput.slice(-1500) || `Blender 退出码 ${code}`));
+      });
+    });
+    await fsp.unlink(payloadPath).catch(() => {});
+    return { ok: true };
+  });
+
+  ipcMain.handle('hangar:blender-scene-sync', async (_event, payload = {}) => {
+    const blenderDir = process.env.HANGAR_BLENDER_DIR || 'H:\\blander';
+    const blenderExe = path.join(blenderDir, 'blender.exe');
+    const scenePath = String(payload.scenePath || '');
+    if (!scenePath || !fs.existsSync(scenePath)) {
+      return { ok: false, reason: 'missing-scene' };
+    }
+    const script = app.isPackaged
+      ? path.join(process.resourcesPath, 'blender-addon', 'hangar_scene_ops.py')
+      : path.join(__dirname, '..', 'tools', 'blender', 'hangar_scene_ops.py');
+    const payloadPath = path.join(app.getPath('temp'), `hangar-ops-${Date.now()}.json`);
+    await fsp.writeFile(
+      payloadPath,
+      JSON.stringify({
+        hidden: payload.hidden || [],
+        selected: payload.selected || [],
+        transform: payload.transform || {},
+      }),
+      'utf8',
+    );
+    await new Promise((resolve, reject) => {
+      const child = spawn(
+        blenderExe,
+        ['-b', scenePath, '--python', script, '--', payloadPath],
+        { windowsHide: true },
+      );
+      let errorOutput = '';
+      child.stderr.on('data', (chunk) => { errorOutput += chunk.toString(); });
+      child.on('error', reject);
+      child.on('close', (code) => {
+        if (code === 0) resolve();
+        else reject(new Error(errorOutput.slice(-1500) || `Blender 退出码 ${code}`));
+      });
+    });
+    await fsp.unlink(payloadPath).catch(() => {});
+    return { ok: true };
+  });
+
+  ipcMain.handle('hangar:blender-scene-texture', async (_event, payload = {}) => {
+    const blenderDir = process.env.HANGAR_BLENDER_DIR || 'H:\\blander';
+    const blenderExe = path.join(blenderDir, 'blender.exe');
+    const scenePath = String(payload.scenePath || '');
+    if (!scenePath || !fs.existsSync(scenePath)) {
+      return { ok: false, reason: 'missing-scene' };
+    }
+    if (!payload.imageBase64) throw new Error('没有贴图数据');
+    const imagePath = path.join(app.getPath('temp'), `hangar-texture-${Date.now()}.png`);
+    await fsp.writeFile(imagePath, Buffer.from(payload.imageBase64, 'base64'));
+    const script = app.isPackaged
+      ? path.join(process.resourcesPath, 'blender-addon', 'hangar_scene_texture.py')
+      : path.join(__dirname, '..', 'tools', 'blender', 'hangar_scene_texture.py');
+    await new Promise((resolve, reject) => {
+      const child = spawn(
+        blenderExe,
+        ['-b', scenePath, '--python', script, '--', imagePath],
+        { windowsHide: true },
+      );
+      let errorOutput = '';
+      child.stderr.on('data', (chunk) => { errorOutput += chunk.toString(); });
+      child.on('error', reject);
+      child.on('close', (code) => {
+        if (code === 0) resolve();
+        else reject(new Error(errorOutput.slice(-1500) || `Blender 退出码 ${code}`));
+      });
+    });
+    await fsp.unlink(imagePath).catch(() => {});
+    return { ok: true };
+  });
+
+  ipcMain.handle('hangar:blender-scene-export', async (_event, payload = {}) => {
+    const blenderDir = process.env.HANGAR_BLENDER_DIR || 'H:\\blander';
+    const blenderExe = path.join(blenderDir, 'blender.exe');
+    const scenePath = String(payload.scenePath || '');
+    if (!scenePath || !fs.existsSync(scenePath)) {
+      return { ok: false, reason: 'missing-scene' };
+    }
+    const picked = await dialog.showSaveDialog(mainWindow, {
+      title: 'Blender 导出模型',
+      defaultPath: path.join(app.getPath('documents'), 'hangar-scene.glb'),
+      filters: [
+        { name: 'GLB', extensions: ['glb'] },
+        { name: 'glTF', extensions: ['gltf'] },
+        { name: 'OBJ', extensions: ['obj'] },
+        { name: 'FBX', extensions: ['fbx'] },
+      ],
+    });
+    if (picked.canceled || !picked.filePath) return { canceled: true };
+    const script = app.isPackaged
+      ? path.join(process.resourcesPath, 'blender-addon', 'hangar_scene_export.py')
+      : path.join(__dirname, '..', 'tools', 'blender', 'hangar_scene_export.py');
+    await new Promise((resolve, reject) => {
+      const child = spawn(
+        blenderExe,
+        ['-b', scenePath, '--python', script, '--', picked.filePath],
+        { windowsHide: true },
+      );
+      let errorOutput = '';
+      child.stderr.on('data', (chunk) => { errorOutput += chunk.toString(); });
+      child.on('error', reject);
+      child.on('close', (code) => {
+        if (code === 0) resolve();
+        else reject(new Error(errorOutput.slice(-1500) || `Blender 退出码 ${code}`));
+      });
+    });
+    return { ok: true, path: picked.filePath };
+  });
+
+  ipcMain.handle('hangar:blender-scene-pull', async (_event, payload = {}) => {
+    const blenderDir = process.env.HANGAR_BLENDER_DIR || 'H:\\blander';
+    const blenderExe = path.join(blenderDir, 'blender.exe');
+    const scenePath = String(payload.scenePath || '');
+    if (!scenePath || !fs.existsSync(scenePath)) {
+      return { ok: false, reason: 'missing-scene' };
+    }
+    const script = app.isPackaged
+      ? path.join(process.resourcesPath, 'blender-addon', 'hangar_scene_pull.py')
+      : path.join(__dirname, '..', 'tools', 'blender', 'hangar_scene_pull.py');
+    const stdout = await new Promise((resolve, reject) => {
+      const child = spawn(
+        blenderExe,
+        ['-b', scenePath, '--python', script],
+        { windowsHide: true },
+      );
+      let output = '';
+      let errorOutput = '';
+      child.stdout.on('data', (chunk) => { output += chunk.toString(); });
+      child.stderr.on('data', (chunk) => { errorOutput += chunk.toString(); });
+      child.on('error', reject);
+      child.on('close', (code) => {
+        if (code === 0) resolve(output);
+        else reject(new Error(errorOutput.slice(-1500) || `Blender 退出码 ${code}`));
+      });
+    });
+    const marker = stdout.match(/HANGAR_PULL_JSON=(.+)/);
+    if (!marker) throw new Error('Blender 没有返回场景状态');
+    return { ok: true, ...JSON.parse(marker[1]) };
+  });
+
+  ipcMain.handle('hangar:blender-scene-mesh', async (_event, payload = {}) => {
+    const blenderDir = process.env.HANGAR_BLENDER_DIR || 'H:\\blander';
+    const blenderExe = path.join(blenderDir, 'blender.exe');
+    const scenePath = String(payload.scenePath || '');
+    if (!scenePath || !fs.existsSync(scenePath)) {
+      return { ok: false, reason: 'missing-scene' };
+    }
+    const target = path.join(app.getPath('temp'), `hangar-pull-${Date.now()}.glb`);
+    const script = app.isPackaged
+      ? path.join(process.resourcesPath, 'blender-addon', 'hangar_scene_export.py')
+      : path.join(__dirname, '..', 'tools', 'blender', 'hangar_scene_export.py');
+    await new Promise((resolve, reject) => {
+      const child = spawn(
+        blenderExe,
+        ['-b', scenePath, '--python', script, '--', target],
+        { windowsHide: true },
+      );
+      let errorOutput = '';
+      child.stderr.on('data', (chunk) => { errorOutput += chunk.toString(); });
+      child.on('error', reject);
+      child.on('close', (code) => {
+        if (code === 0) resolve();
+        else reject(new Error(errorOutput.slice(-1500) || `Blender 退出码 ${code}`));
+      });
+    });
+    const bytes = await fsp.readFile(target);
+    await fsp.unlink(target).catch(() => {});
+    return { ok: true, data: bytes };
+  });
+
+  ipcMain.handle('hangar:blender-model-op', async (_event, payload = {}) => {
+    const blenderDir = process.env.HANGAR_BLENDER_DIR || 'H:\\blander';
+    const blenderExe = path.join(blenderDir, 'blender.exe');
+    const scenePath = String(payload.scenePath || '');
+    if (!scenePath || !fs.existsSync(scenePath)) {
+      return { ok: false, reason: 'missing-scene' };
+    }
+    const script = app.isPackaged
+      ? path.join(process.resourcesPath, 'blender-addon', 'hangar_scene_model.py')
+      : path.join(__dirname, '..', 'tools', 'blender', 'hangar_scene_model.py');
+    const payloadPath = path.join(app.getPath('temp'), `hangar-model-${Date.now()}.json`);
+    await fsp.writeFile(
+      payloadPath,
+      JSON.stringify({
+        op: payload.op,
+        selectedOnly: Boolean(payload.selectedOnly),
+        levels: payload.levels || 1,
+        distance: payload.distance || 0.0001,
+        width: payload.width || 0.01,
+        segments: payload.segments || 1,
+        thickness: payload.thickness || 0.01,
+        ratio: payload.ratio || 0.5,
+      }),
+      'utf8',
+    );
+    await new Promise((resolve, reject) => {
+      const child = spawn(
+        blenderExe,
+        ['-b', scenePath, '--python', script, '--', payloadPath],
+        { windowsHide: true },
+      );
+      let errorOutput = '';
+      child.stderr.on('data', (chunk) => { errorOutput += chunk.toString(); });
+      child.on('error', reject);
+      child.on('close', (code) => {
+        if (code === 0) resolve();
+        else reject(new Error(errorOutput.slice(-1500) || `Blender 退出码 ${code}`));
+      });
+    });
+    await fsp.unlink(payloadPath).catch(() => {});
+    return { ok: true };
   });
 
   ipcMain.handle('hangar:quit-app', () => {

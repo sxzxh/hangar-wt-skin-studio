@@ -471,6 +471,7 @@ const IDS = {
   textureSaveTgaBtn: 'textureSaveTgaBtn',
   textureFinalPreviewBtn: 'textureFinalPreviewBtn',
   textureDirectPaintBtn: 'textureDirectPaintBtn',
+  textureSyncBlenderBtn: 'textureSyncBlenderBtn',
   modelFileInput: 'modelFileInput',
   modelFolderInput: 'modelFolderInput',
   projectFileInput: 'projectFileInput',
@@ -493,6 +494,11 @@ const IDS = {
   exitAppBtn: 'exitAppBtn',
   resetOrientation: 'resetOrientation',
   openBlenderBtn: 'openBlenderBtn',
+  blenderExportBtn: 'blenderExportBtn',
+  blenderPullBtn: 'blenderPullBtn',
+  blenderReloadMeshBtn: 'blenderReloadMeshBtn',
+  blenderModelOp: 'blenderModelOp',
+  blenderModelOpBtn: 'blenderModelOpBtn',
 };
 
 async function readDroppedEntry(entry) {
@@ -594,6 +600,7 @@ class WarpaintApp {
       lastExportBase: '',
       assetCount: 0,
       importing: false,
+      blenderScenePath: '',
       canvasModelName: '',
       projectFileName: '',
       projectFileBase: '',
@@ -1789,18 +1796,34 @@ class WarpaintApp {
       return;
     }
     const groups = new Map();
+    const useCollections = Boolean(this.state.modelData?.blenderCollections?.length);
     for (const part of filtered) {
-      const id = part.category || 'other';
+      const id = useCollections
+        ? part.blenderCollection || 'Collection'
+        : part.category || 'other';
       if (!groups.has(id)) groups.set(id, []);
       groups.get(id).push(part);
     }
-    const ordered = PART_CATEGORIES.filter((item) => groups.has(item.id));
+    const ordered = useCollections
+      ? [...groups.entries()].map(([id, items]) => ({
+          id,
+          label: id,
+          color: categoryInfo(items[0]?.category || 'other').color,
+          items,
+        }))
+      : PART_CATEGORIES.filter((item) => groups.has(item.id)).map((item) => ({
+          id: item.id,
+          label: item.label,
+          color: item.color,
+          items: groups.get(item.id),
+        }));
+    const rootLabel = useCollections ? 'Scene Collection' : 'Collection';
     const rows = [
-      `<div class="outliner-root"><span class="outliner-arrow">▾</span>${icon('folderOpen', 12)}<b>场景集合</b><small>Scene Collection</small></div>`,
+      `<div class="outliner-root"><span class="outliner-arrow">▾</span>${icon('folderOpen', 12)}<b>场景集合</b><small>${rootLabel}</small></div>`,
       `<div class="outliner-root outliner-collection"><span class="outliner-arrow">▾</span>${icon('folderOpen', 12)}<b>Collection</b><small>${filtered.length} 个对象</small></div>`,
     ];
     for (const category of ordered) {
-      const items = groups.get(category.id);
+      const items = category.items;
       const collapsed = this.state.collapsedPartGroups?.has(category.id);
       const allHidden = items.every((part) => hidden.has(part.id));
       const allSelected = items.every((part) => selected.has(part.id));
@@ -1829,11 +1852,18 @@ class WarpaintApp {
       }
     }
     list.innerHTML = rows.join('');
+    this.queueBlenderVisibilitySync();
   }
 
   partGroupParts(categoryId) {
-    return (this.state.modelData?.parts || []).filter(
-      (part) => part.faceCount > 0 && (part.category || 'other') === categoryId,
+    const model = this.state.modelData;
+    const useCollections = Boolean(model?.blenderCollections?.length);
+    return (model?.parts || []).filter(
+      (part) =>
+        part.faceCount > 0 &&
+        (useCollections
+          ? (part.blenderCollection || 'Collection') === categoryId
+          : (part.category || 'other') === categoryId),
     );
   }
 
@@ -1925,6 +1955,30 @@ class WarpaintApp {
     this.syncPartVisibility();
   }
 
+  queueBlenderVisibilitySync() {
+    if (!this.state.blenderScenePath || !window.desktop?.blender?.syncScene) return;
+    clearTimeout(this._blenderHideTimer);
+    this._blenderHideTimer = setTimeout(async () => {
+      const parts = this.state.modelData?.parts || [];
+      const hidden = parts
+        .filter((part) => this.state.hiddenPartIds?.has(part.id))
+        .map((part) => part.name);
+      const selected = parts
+        .filter((part) => this.state.selectedPartIds?.has(part.id))
+        .map((part) => part.name);
+      try {
+        await window.desktop.blender.syncScene({
+          scenePath: this.state.blenderScenePath,
+          hidden,
+          selected,
+          transform: this.readModelTransform(),
+        });
+      } catch (error) {
+        console.warn('[HANGAR] Blender scene sync failed:', error);
+      }
+    }, 350);
+  }
+
   syncPartVisibility() {
     const hidden = new Set([
       ...(this.state.hiddenPartIds || []),
@@ -1932,6 +1986,7 @@ class WarpaintApp {
     ]);
     this.viewer?.setPartVisibility(hidden, this.state.modelData?.faceParts);
     this.rebuildDecals();
+    this.queueBlenderVisibilitySync();
     if (
       this.state.activePartId != null &&
       (this.state.hiddenPartIds.has(this.state.activePartId) ||
@@ -2137,6 +2192,7 @@ class WarpaintApp {
     }
     this.viewer.setModelTransform(transform);
     this.applyViewportOverlays();
+    this.queueBlenderVisibilitySync();
     this.markDirty(true);
   }
 
@@ -2851,10 +2907,159 @@ class WarpaintApp {
         return;
       }
       try {
-        const result = await window.desktop.blender.open();
-        this.toasts.success(`已启动 Blender：${result.blender}`, 4200);
+        const result = await window.desktop.blender.importScene();
+        if (result?.canceled) return;
+        const file = new File([result.data], result.name.replace(/\.[^.]+$/, '.glb'), {
+          type: 'model/gltf-binary',
+        });
+        this.toasts.success(
+          `Blender 已解析 ${result.objects?.length || 0} 个对象，正在导入 HANGAR`,
+          3000,
+        );
+        this.state.blenderScenePath = result.scenePath || '';
+        await this.handleModelImport([file], {
+          blenderObjects: result.objects || [],
+        });
       } catch (error) {
-        this.toasts.error(`启动 Blender 失败：${error.message}`, 6000);
+        this.toasts.error(`Blender 内核导入失败：${error.message}`, 6000);
+      }
+    });
+    this.el.blenderExportBtn?.addEventListener('click', async () => {
+      if (!this.state.blenderScenePath) {
+        this.toasts.error('请先用“Blender 内核导入模型”创建 Blender 场景');
+        return;
+      }
+      try {
+        const result = await window.desktop.blender.exportScene({
+          scenePath: this.state.blenderScenePath,
+        });
+        if (result?.canceled) return;
+        this.toasts.success(`Blender 已导出：${result.path}`, 5000);
+      } catch (error) {
+        this.toasts.error(`Blender 导出失败：${error.message}`, 6000);
+      }
+    });
+    this.el.blenderPullBtn?.addEventListener('click', async () => {
+      if (!this.state.blenderScenePath) {
+        this.toasts.error('请先用“Blender 内核导入模型”创建 Blender 场景');
+        return;
+      }
+      try {
+        const state = await window.desktop.blender.pullScene({
+          scenePath: this.state.blenderScenePath,
+        });
+        const byName = new Map();
+        for (const entry of state.objects || []) byName.set(entry.name, entry);
+        const hidden = new Set();
+        const selected = new Set();
+        let topologyChanged = false;
+        for (const part of this.state.modelData?.parts || []) {
+          const entry = byName.get(part.name);
+          if (!entry) continue;
+          if (entry.polygons && entry.polygons !== part.faceCount) topologyChanged = true;
+          part.blenderCollection = entry.collection || 'Collection';
+          part.blenderParent = entry.parent || null;
+          if (entry.hidden) hidden.add(part.id);
+          if (entry.selected) selected.add(part.id);
+        }
+        this.state.hiddenPartIds = hidden;
+        this.state.selectedPartIds = selected;
+        this.state.activePartId = selected.size ? [...selected][0] : null;
+        const root = state.root || {};
+        const inputs = [
+          ['modelLocX', root.location?.[0] ?? 0],
+          ['modelLocY', root.location?.[1] ?? 0],
+          ['modelLocZ', root.location?.[2] ?? 0],
+          ['modelRotX', root.rotation?.[0] ?? 0],
+          ['modelRotY', root.rotation?.[1] ?? 0],
+          ['modelRotZ', root.rotation?.[2] ?? 0],
+          ['modelScaleX', root.scale?.[0] ?? 1],
+          ['modelScaleY', root.scale?.[1] ?? 1],
+          ['modelScaleZ', root.scale?.[2] ?? 1],
+        ];
+        for (const [key, value] of inputs) {
+          if (this.el[key]) this.el[key].value = String(Number(value).toFixed(4));
+        }
+        this.viewer?.setModelTransform({
+          location: root.location,
+          rotation: root.rotation,
+          scale: root.scale,
+        });
+        this.viewer?.setPartHighlights(
+          this.state.modelData.faceParts,
+          selected,
+        );
+        this.renderPartList();
+        this.syncPartVisibility();
+        this.toasts.success(
+          topologyChanged
+            ? '已拉取 Blender 状态；几何面数有变化，建议重新导入模型'
+            : '已从 Blender 拉取选择、隐藏和变换状态',
+          4200,
+        );
+      } catch (error) {
+        this.toasts.error(`拉取 Blender 状态失败：${error.message}`, 6000);
+      }
+    });
+    this.el.blenderReloadMeshBtn?.addEventListener('click', async () => {
+      if (!this.state.blenderScenePath) {
+        this.toasts.error('请先用“Blender 内核导入模型”创建 Blender 场景');
+        return;
+      }
+      const proceed = window.confirm(
+        '从 Blender 重载网格会保留现有涂装图层，但贴花需要重新放置；若 UV 改动，旧笔触可能错位。是否继续？',
+      );
+      if (!proceed) return;
+      try {
+        const manifest = await window.desktop.blender.pullScene({
+          scenePath: this.state.blenderScenePath,
+        });
+        const mesh = await window.desktop.blender.pullMesh({
+          scenePath: this.state.blenderScenePath,
+        });
+        if (!mesh?.data) throw new Error('Blender 没有返回网格');
+        const file = new File([mesh.data], 'blender-scene.glb', {
+          type: 'model/gltf-binary',
+        });
+        await this.handleModelImport([file], {
+          blenderObjects: manifest.objects || [],
+          preservePaint: true,
+        });
+        this.toasts.success('已从 Blender 重载网格与对象结构', 3600);
+      } catch (error) {
+        this.toasts.error(`重载 Blender 网格失败：${error.message}`, 6000);
+      }
+    });
+    this.el.blenderModelOpBtn?.addEventListener('click', async () => {
+      if (!this.state.blenderScenePath) {
+        this.toasts.error('请先用“Blender 内核导入模型”创建 Blender 场景');
+        return;
+      }
+      const op = this.el.blenderModelOp?.value || 'triangulate';
+      try {
+        this.toasts.show(`Blender 正在执行：${op}…`, 'info', 3000);
+        await window.desktop.blender.modelOp({
+          scenePath: this.state.blenderScenePath,
+          op,
+        });
+        const manifest = await window.desktop.blender.pullScene({
+          scenePath: this.state.blenderScenePath,
+        });
+        const mesh = await window.desktop.blender.pullMesh({
+          scenePath: this.state.blenderScenePath,
+        });
+        if (!mesh?.data) throw new Error('Blender 没有返回网格');
+        const file = new File([mesh.data], 'blender-scene.glb', {
+          type: 'model/gltf-binary',
+        });
+        await this.handleModelImport([file], {
+          blenderObjects: manifest.objects || [],
+          preservePaint: true,
+          skipDirtyConfirm: true,
+        });
+        this.toasts.success(`Blender 操作完成：${op}`, 3600);
+      } catch (error) {
+        this.toasts.error(`Blender 建模操作失败：${error.message}`, 6000);
       }
     });
     this.el.resetOrientation.addEventListener('click', () => {
@@ -3036,6 +3241,30 @@ class WarpaintApp {
       if (best) {
         this.selectDecal(best.id);
         this.renderTextureDialog();
+      }
+    });
+    this.el.textureSyncBlenderBtn?.addEventListener('click', async () => {
+      if (!this.state.blenderScenePath) {
+        this.toasts.error('请先用“Blender 内核导入模型”创建 Blender 场景');
+        return;
+      }
+      try {
+        const canvas = await this.buildExportCanvas();
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+        if (!blob) throw new Error('无法生成贴图');
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error('读取贴图失败'));
+          reader.readAsDataURL(blob);
+        });
+        await window.desktop.blender.syncTexture({
+          scenePath: this.state.blenderScenePath,
+          imageBase64: dataUrl.split(',')[1] || '',
+        });
+        this.toasts.success('贴图已写入 Blender 材质', 3200);
+      } catch (error) {
+        this.toasts.error(`同步到 Blender 失败：${error.message}`, 5000);
       }
     });
     this.el.textureFinalPreviewBtn?.addEventListener('click', () => {
@@ -3299,7 +3528,7 @@ class WarpaintApp {
     return map[phase] || String(phase || 'PROCESS').toUpperCase();
   }
 
-  async handleModelImport(inputFiles) {
+  async handleModelImport(inputFiles, options = {}) {
     if (this.state.busy || this.state.importing) return;
     let files = Array.from(inputFiles || []);
     let modelFiles = files.filter((file) => isModelFile(file));
@@ -3308,7 +3537,7 @@ class WarpaintApp {
       this.toasts.error('拖入内容中没有可识别的模型（STL / OBJ / GLTF / GLB 或 ZIP）');
       return;
     }
-    if (this.state.dirty) {
+    if (this.state.dirty && !options.skipDirtyConfirm) {
       const proceed = window.confirm('当前涂装包含尚未保存的修改。载入新模型会替换当前工程，是否继续？');
       if (!proceed) return;
     }
@@ -3341,6 +3570,7 @@ class WarpaintApp {
         textureSize: 4096,
         bodyOnly: this.state.importMode === 'body',
         forceUnwrap: Boolean(this.el.importUnwrapUv?.checked),
+        blenderObjects: options.blenderObjects || null,
         skipCoverageMask: Boolean(this.state.skipCoverageMaskForImport),
         skipSmoothNormals: Boolean(this.state.skipCoverageMaskForImport),
         onProgress: (event) => {
@@ -3351,8 +3581,24 @@ class WarpaintApp {
           );
         },
       });
+      if (options.blenderObjects?.length) {
+        const byName = new Map();
+        for (const entry of options.blenderObjects) byName.set(entry.name, entry);
+        const collections = new Set();
+        for (const part of model.parts || []) {
+          const entry =
+            byName.get(part.name) ||
+            byName.get(part.name.replace(/\.\d+$/, ''));
+          if (!entry) continue;
+          part.blenderCollection = entry.collection || 'Collection';
+          part.blenderParent = entry.parent || null;
+          collections.add(part.blenderCollection);
+        }
+        model.blenderObjects = options.blenderObjects;
+        model.blenderCollections = [...collections];
+      }
       const preservedCdkTemplate = this._cdkPendingTemplate;
-      this.applyModel(model);
+      this.applyModel(model, { preservePaint: Boolean(options.preservePaint) });
       if (preservedCdkTemplate?.profile) {
         this.state.tankTemplateId = 'custom';
         this.state.tankTemplateProfile = preservedCdkTemplate.profile;
@@ -3463,16 +3709,22 @@ class WarpaintApp {
     }
   }
 
-  applyModel(model) {
+  applyModel(model, { preservePaint = false } = {}) {
     this.cancelCurrentStrokeIfAny();
-    this.clearDecals({ silent: true });
-    try {
-      this.state.layers?.destroy();
-    } catch {
-      /* ignore */
+    const oldStack =
+      preservePaint && this.state.layers?.size === model.textureSize
+        ? this.state.layers
+        : null;
+    if (!oldStack) {
+      this.clearDecals({ silent: true });
+      try {
+        this.state.layers?.destroy();
+      } catch {
+        /* ignore */
+      }
     }
 
-    const stack = new LayerStack(model.textureSize, {
+    const stack = oldStack || new LayerStack(model.textureSize, {
       onCompositeChange: (canvas) => {
         if (this.viewer) this.viewer.updateTexture();
         this.scheduleTexturePreview();
@@ -3481,7 +3733,7 @@ class WarpaintApp {
       onActiveChange: () => this.scheduleLayerUI(),
     });
     const baseName = '原始涂装';
-    stack.reset(model.baseCanvas, { baseName, baseLocked: true });
+    if (!oldStack) stack.reset(model.baseCanvas, { baseName, baseLocked: true });
     this.state.modelData = model;
     classifyParts(model);
     this.state.layers = stack;
@@ -3497,6 +3749,7 @@ class WarpaintApp {
       this.viewer.attachTexture(stack.compositeCanvas);
       this.viewer.setPartVisibility(this.state.hiddenPartIds, model.faceParts);
       this.viewer.setAutoRotate(false);
+      if (oldStack) this.rebuildDecals();
     }
     this.el.autoRotateToggle.checked = false;
     this.updateTexMetaLayers();
@@ -3513,8 +3766,8 @@ class WarpaintApp {
     this.el.exportFilename.value = this.suggestBaseName();
     this.state.lastExportBase = this.el.exportFilename.value;
     this.resetHistory();
-    this.resetTankTemplateSelection();
-    this.markDirty(false);
+    if (!oldStack) this.resetTankTemplateSelection();
+    this.markDirty(Boolean(oldStack));
     this.updateModelUI();
     this.updateTexturePreview();
     this.renderLayersPanel();
