@@ -347,6 +347,7 @@ const IDS = {
   decalDeselectBtn: 'decalDeselectBtn',
   decalNativeInfo: 'decalNativeInfo',
   decalResolution: 'decalResolution',
+  decalAutoBake: 'decalAutoBake',
   brushSection: 'brushSection',
   brushPreviewRing: 'brushPreviewRing',
   brushPreviewLabel: 'brushPreviewLabel',
@@ -5131,10 +5132,14 @@ class WarpaintApp {
         return;
       }
       this.painter?.refreshCursor();
-      this.toasts.success(
-        `已投影贴花「${decal.name}」· 原图 ${decal.imageWidth}×${decal.imageHeight}`,
-        3200,
-      );
+      if (this.el.decalAutoBake?.checked) {
+        await this.bakeSelectedDecalToLayer();
+      } else {
+        this.toasts.success(
+          `已投影贴花「${decal.name}」· 原图 ${decal.imageWidth}×${decal.imageHeight}`,
+          3200,
+        );
+      }
     } catch (error) {
       console.error('[HANGAR] Decal failed:', error);
       this.toasts.error(`贴花添加失败：${error.message || error}`, 6000);
