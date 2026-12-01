@@ -343,6 +343,7 @@ const IDS = {
   layerDecalCount: 'layerDecalCount',
   decalCount: 'decalCount',
   decalDeleteBtn: 'decalDeleteBtn',
+  decalBakeBtn: 'decalBakeBtn',
   decalDeselectBtn: 'decalDeselectBtn',
   decalNativeInfo: 'decalNativeInfo',
   decalResolution: 'decalResolution',
@@ -2321,6 +2322,12 @@ class WarpaintApp {
       const row = event.target.closest('[data-decal-id]');
       if (!row) return;
       this.selectDecal(row.dataset.decalId);
+    });
+    this.el.decalBakeBtn?.addEventListener('click', () => {
+      this.bakeSelectedDecalToLayer().catch((error) => {
+        console.error(error);
+        this.toasts.error(`烘焙贴花失败：${error.message}`);
+      });
     });
     this.el.decalDeleteBtn?.addEventListener('click', () => {
       const decal = selectedDecal();
@@ -4831,6 +4838,48 @@ class WarpaintApp {
     return true;
   }
 
+  async bakeSelectedDecalToLayer() {
+    const decal = this.getSelectedDecal();
+    if (!decal || !this.state.layers) return;
+    const size = this.state.textureSize;
+    const result = await renderDecalCanvas({
+      geometry: this.state.modelData.geometry,
+      image: decal.image,
+      anchor: decal.anchor,
+      normal: decal.normal,
+      width: decal.width,
+      height: decal.height,
+      rotation: decal.rotation,
+      flipX: decal.flipX,
+      flipY: decal.flipY,
+      basisRight: decal.projection === 'screen' ? decal.right : null,
+      basisUp: decal.projection === 'screen' ? decal.up : null,
+      textureSize: size,
+      faceAllowed: decal.faceIndices
+        ? (faceIndex) => decal.faceIndices.has(faceIndex)
+        : this.decalFaceFilter(decal.partId),
+    });
+    if (!result.written) {
+      this.toasts.error('该贴花没有生成任何像素，无法烘焙');
+      return;
+    }
+    const layer = this.state.layers.addLayer({
+      name: `贴花 · ${decal.name || '刻蚀'}`,
+      activate: true,
+    });
+    const ctx = layer.canvas.getContext('2d');
+    ctx.save();
+    ctx.globalAlpha = decal.opacity / 100;
+    ctx.globalCompositeOperation = decal.blend || 'source-over';
+    ctx.drawImage(result.canvas, 0, 0);
+    ctx.restore();
+    this.state.layers.emitComposite();
+    this.removeDecalById(decal.id, { dispose: true });
+    this.markDirty(true);
+    this.renderDecalObjects();
+    this.toasts.success('贴花已烘焙为普通图层，可被画笔覆盖或继续编辑', 3200);
+  }
+
   removeDecalById(id, { dispose = true } = {}) {
     const index = this.state.decals.findIndex((decal) => decal.id === id);
     if (index < 0) return null;
@@ -4873,6 +4922,7 @@ class WarpaintApp {
     this.el.decalCount.textContent = String(decals.length);
     if (this.el.layerDecalCount) this.el.layerDecalCount.textContent = String(decals.length);
     if (this.el.decalDeleteBtn) this.el.decalDeleteBtn.disabled = !this.getSelectedDecal();
+    if (this.el.decalBakeBtn) this.el.decalBakeBtn.disabled = !this.getSelectedDecal();
     if (this.el.decalDeselectBtn) this.el.decalDeselectBtn.disabled = !this.getSelectedDecal();
     if (layerList) {
       layerList.innerHTML = decals.length
