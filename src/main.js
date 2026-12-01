@@ -243,6 +243,21 @@ const IDS = {
   partBoxBtn: 'partBoxBtn',
   partLockBtn: 'partLockBtn',
   partBoxOverlay: 'partBoxOverlay',
+  modelLocX: 'modelLocX',
+  modelLocY: 'modelLocY',
+  modelLocZ: 'modelLocZ',
+  modelRotX: 'modelRotX',
+  modelRotY: 'modelRotY',
+  modelRotZ: 'modelRotZ',
+  modelScaleX: 'modelScaleX',
+  modelScaleY: 'modelScaleY',
+  modelScaleZ: 'modelScaleZ',
+  modelSnapSelect: 'modelSnapSelect',
+  resetModelTransform: 'resetModelTransform',
+  overlayGrid: 'overlayGrid',
+  overlayAxes: 'overlayAxes',
+  overlayBounds: 'overlayBounds',
+  overlayStats: 'overlayStats',
   partShowAllBtn: 'partShowAllBtn',
   panelKicker: 'panelKicker',
   panelTitle: 'panelTitle',
@@ -1987,6 +2002,80 @@ class WarpaintApp {
     this.renderPartList();
   }
 
+  readModelTransform() {
+    const number = (key, fallback) => {
+      const value = Number(this.el[key]?.value);
+      return Number.isFinite(value) ? value : fallback;
+    };
+    return {
+      location: [
+        number('modelLocX', 0),
+        number('modelLocY', 0),
+        number('modelLocZ', 0),
+      ],
+      rotation: [
+        number('modelRotX', 0),
+        number('modelRotY', 0),
+        number('modelRotZ', 0),
+      ],
+      scale: [
+        number('modelScaleX', 1) || 1,
+        number('modelScaleY', 1) || 1,
+        number('modelScaleZ', 1) || 1,
+      ],
+    };
+  }
+
+  applyModelTransform() {
+    if (!this.state.modelData || !this.viewer) return;
+    const transform = this.readModelTransform();
+    const snap = Number(this.el.modelSnapSelect?.value) || 0;
+    if (snap > 0) {
+      transform.location = transform.location.map((value) => Math.round(value / snap) * snap);
+      transform.rotation = transform.rotation.map((value) => Math.round(value / 15) * 15);
+      transform.scale = transform.scale.map((value) => Math.max(0.01, Math.round(value / snap) * snap));
+      ['modelLocX', 'modelLocY', 'modelLocZ'].forEach((key, index) => {
+        if (this.el[key]) this.el[key].value = String(transform.location[index]);
+      });
+      ['modelRotX', 'modelRotY', 'modelRotZ'].forEach((key, index) => {
+        if (this.el[key]) this.el[key].value = String(transform.rotation[index]);
+      });
+      ['modelScaleX', 'modelScaleY', 'modelScaleZ'].forEach((key, index) => {
+        if (this.el[key]) this.el[key].value = String(transform.scale[index]);
+      });
+    }
+    this.viewer.setModelTransform(transform);
+    this.applyViewportOverlays();
+    this.markDirty(true);
+  }
+
+  resetModelTransform() {
+    ['modelLocX', 'modelLocY', 'modelLocZ'].forEach((key) => {
+      if (this.el[key]) this.el[key].value = '0';
+    });
+    ['modelRotX', 'modelRotY', 'modelRotZ'].forEach((key) => {
+      if (this.el[key]) this.el[key].value = '0';
+    });
+    ['modelScaleX', 'modelScaleY', 'modelScaleZ'].forEach((key) => {
+      if (this.el[key]) this.el[key].value = '1';
+    });
+    this.viewer?.setModelTransform({
+      location: [0, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+    });
+    this.applyViewportOverlays();
+    this.markDirty(true);
+  }
+
+  applyViewportOverlays() {
+    this.viewer?.setViewportOverlays({
+      grid: this.el.overlayGrid?.checked !== false,
+      axes: Boolean(this.el.overlayAxes?.checked),
+      bounds: Boolean(this.el.overlayBounds?.checked),
+    });
+  }
+
   updateFilePanel() {
     if (!this.el.projectFileLabel) return;
     const hasModel = Boolean(this.state.modelData && this.state.layers);
@@ -2670,6 +2759,31 @@ class WarpaintApp {
       this.viewer?.resetOrientation();
       this.markDirty(true);
     });
+    const transformInputs = [
+      'modelLocX',
+      'modelLocY',
+      'modelLocZ',
+      'modelRotX',
+      'modelRotY',
+      'modelRotZ',
+      'modelScaleX',
+      'modelScaleY',
+      'modelScaleZ',
+    ];
+    transformInputs.forEach((key) => {
+      this.el[key]?.addEventListener('input', () => this.applyModelTransform());
+      this.el[key]?.addEventListener('change', () => this.applyModelTransform());
+    });
+    this.el.resetModelTransform?.addEventListener('click', () => {
+      this.resetModelTransform();
+    });
+    this.el.overlayGrid?.addEventListener('change', () => this.applyViewportOverlays());
+    this.el.overlayAxes?.addEventListener('change', () => this.applyViewportOverlays());
+    this.el.overlayBounds?.addEventListener('change', () => this.applyViewportOverlays());
+    this.el.overlayStats?.addEventListener('change', () => {
+      const stats = this.el.statTris?.closest('.model-stats');
+      if (stats) stats.hidden = !this.el.overlayStats.checked;
+    });
 
     this.el.roughness.addEventListener('input', () => {
       const value = Number(this.el.roughness.value);
@@ -3276,6 +3390,7 @@ class WarpaintApp {
 
     if (this.viewer) {
       this.viewer.setModel(model);
+      this.resetModelTransform();
       this.viewer.attachTexture(stack.compositeCanvas);
       this.viewer.setPartVisibility(this.state.hiddenPartIds, model.faceParts);
       this.viewer.setAutoRotate(false);

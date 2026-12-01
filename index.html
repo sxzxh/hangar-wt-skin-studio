@@ -221,6 +221,41 @@
             </div>
             <p class="tiny-note">用于修正 STL / OBJ 的 Z-up、X-up 朝向。调整姿态不会改变 UV 与贴图。</p>
 
+            <div class="section-line"><span>对象变换</span><span class="section-en">TRANSFORM</span></div>
+            <div class="transform-grid">
+              <span></span><b>X</b><b>Y</b><b>Z</b>
+              <label>位置</label>
+              <input class="text-input" id="modelLocX" type="number" step="0.1" value="0" />
+              <input class="text-input" id="modelLocY" type="number" step="0.1" value="0" />
+              <input class="text-input" id="modelLocZ" type="number" step="0.1" value="0" />
+              <label>旋转°</label>
+              <input class="text-input" id="modelRotX" type="number" step="15" value="0" />
+              <input class="text-input" id="modelRotY" type="number" step="15" value="0" />
+              <input class="text-input" id="modelRotZ" type="number" step="15" value="0" />
+              <label>缩放</label>
+              <input class="text-input" id="modelScaleX" type="number" step="0.1" value="1" />
+              <input class="text-input" id="modelScaleY" type="number" step="0.1" value="1" />
+              <input class="text-input" id="modelScaleZ" type="number" step="0.1" value="1" />
+            </div>
+            <div class="transform-actions">
+              <select class="select" id="modelSnapSelect" aria-label="吸附步长">
+                <option value="off">吸附：关</option>
+                <option value="0.1">吸附：0.1 m</option>
+                <option value="0.25">吸附：0.25 m</option>
+                <option value="1">吸附：1 m</option>
+              </select>
+              <button class="btn btn-quiet" id="resetModelTransform">重置变换</button>
+            </div>
+            <p class="tiny-note">数值按 Blender 习惯：位置米、旋转度、缩放倍率；变换只影响视图与导出摆放，不改 UV。</p>
+
+            <div class="section-line"><span>叠加显示</span><span class="section-en">OVERLAYS</span></div>
+            <div class="overlay-toggle-grid">
+              <label class="check-row"><input type="checkbox" id="overlayGrid" checked /><span>网格地面</span></label>
+              <label class="check-row"><input type="checkbox" id="overlayAxes" /><span>坐标轴</span></label>
+              <label class="check-row"><input type="checkbox" id="overlayBounds" /><span>包围盒</span></label>
+              <label class="check-row"><input type="checkbox" id="overlayStats" checked /><span>模型统计</span></label>
+            </div>
+
             <div class="section-line"><span>显示与材质</span><span class="section-en">MATERIAL</span></div>
             <div class="slider-field compact">
               <div class="slider-label"><label for="roughness">表面粗糙度</label><output id="roughnessOut">80%</output></div>
