@@ -107,7 +107,40 @@ const RULES = [
   },
   {
     id: 'utility',
-    words: ['airbrake', 'refuel', 'hatch', 'door', 'light', 'lamp', 'tool', 'hook', 'cable', '附件', '舱门', '车灯', '加油', '减速板', '探照灯', '金属件', '挂钩', '缆绳'],
+    words: [
+      'airbrake',
+      'refuel',
+      'hatch',
+      'door',
+      'light',
+      'lamp',
+      'tool',
+      'hook',
+      'cable',
+      'decor',
+      'detail',
+      'glass',
+      'mirror',
+      'pipe',
+      'wire',
+      'handle',
+      'step',
+      'grill',
+      'mesh',
+      'vent',
+      'plate',
+      '附件',
+      '舱门',
+      '车灯',
+      '加油',
+      '减速板',
+      '探照灯',
+      '金属件',
+      '挂钩',
+      '缆绳',
+      '玻璃',
+      '装饰',
+    ],
   },
   {
     id: 'other',
@@ -115,7 +148,7 @@ const RULES = [
   },
   {
     id: 'hull',
-    words: ['hull', 'body', 'fuselage', 'chassis', 'frame', '车体', '机身', '船体', '底盘', 'fuse', 'корпус'],
+    words: ['hull', 'body', 'fuselage', 'chassis', 'frame', '@root', '车体', '机身', '船体', '底盘', 'fuse', 'корпус'],
   },
 ];
 
@@ -148,8 +181,9 @@ function geometryGuess(part, modelBox) {
   if (low && smallest < maxDim * 0.09 && largest < maxDim * 0.22) return 'wheel';
   if (low && flatWide && size.y < modelSize.y * 0.35) return 'track';
   if (high && longZ && size.y < maxDim * 0.14) return 'gun';
-  if (high && largest < maxDim * 0.35) return 'turret';
-  if (largest > maxDim * 0.45 && center.y < modelBox.min.y + modelSize.y * 0.55) return 'hull';
+  // Do not guess hull/turret from size alone: attached decor, ERA blocks and
+  // turret sub-objects often sit inside the hull bounds and would be
+  // misclassified. Unknown geometry stays "其他".
   return 'other';
 }
 
