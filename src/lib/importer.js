@@ -776,20 +776,13 @@ function flattenScene(scene) {
     faceCount,
   });
 
-  const connectivity = splitPartsByConnectivity({
-    parts: split.parts,
-    partIndices: split.partIndices,
-    positions: usedPositions,
-    faceCount,
-  });
-
   return {
     positions: usedPositions,
     uvs: uvs.subarray(0, faceCount * 6),
     materialIndices: materialIndices.subarray(0, faceCount),
     materials,
-    parts: connectivity.parts,
-    partIndices: connectivity.partIndices.subarray(0, faceCount),
+    parts: split.parts,
+    partIndices: split.partIndices.subarray(0, faceCount),
     faceCount,
     meshCount,
     sourceHasUv,
