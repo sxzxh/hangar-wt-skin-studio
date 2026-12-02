@@ -4976,10 +4976,12 @@ class WarpaintApp {
       }
       const etchPartId =
         hit?.object?.userData?.partId ?? this.state.activePartId;
-      const mesh =
-        this.viewer.partMeshes?.find(
-          (partMesh) => partMesh.userData.partId === etchPartId,
-        ) || this.viewer.mesh;
+      const combinedGeometry = this.viewer.getVisibleCombinedGeometry?.();
+      const mesh = combinedGeometry
+        ? new THREE.Mesh(combinedGeometry, this.viewer.material)
+        : this.viewer.partMeshes?.find(
+            (partMesh) => partMesh.userData.partId === etchPartId,
+          ) || this.viewer.mesh;
       const camera = this.viewer.camera;
       const inverseModel = new THREE.Matrix4().copy(mesh.matrixWorld).invert();
       const localAnchor = mesh.worldToLocal(hit.point.clone());
@@ -5603,26 +5605,15 @@ class WarpaintApp {
     for (const decal of this.state.decals || []) {
       if (decal.partId == null) decal.partId = this.resolveDecalPartId(decal);
       if (!decal.mesh) decal.attachToViewer(this.viewer);
-      const partGeometry = this.decalSourceForPart(decal.partId);
-      if (partGeometry && decal.partId != null && this.viewer) {
+      if (this.viewer?.partMeshes?.length) {
         decal.raycast = (origin, direction, filter, far) =>
-          this.viewer.raycastPartLocal(
-            decal.partId,
-            origin,
-            direction,
-            filter,
-            far,
-          );
+          this.viewer.raycastVisiblePartsLocal(origin, direction, filter, far);
       }
-      decal.rebuild(
-        partGeometry || this.state.modelData.geometry,
-        partGeometry ? null : this.decalFaceFilter(decal.partId),
-      );
-      const ownerMesh = this.viewer?.partMeshes?.find(
-        (mesh) => mesh.userData.partId === decal.partId,
-      );
-      if (ownerMesh && decal.mesh) {
-        if (decal.mesh.parent !== ownerMesh) ownerMesh.add(decal.mesh);
+      decal.rebuild(this.state.modelData.geometry, null);
+      if (decal.mesh) {
+        if (decal.mesh.parent !== this.viewer.decalGroup) {
+          this.viewer.decalGroup.add(decal.mesh);
+        }
         decal.mesh.visible = decal.visible !== false;
       }
     }
@@ -5676,27 +5667,16 @@ class WarpaintApp {
 
   addDecalObject(decal, { history = true, historyLabel = '添加贴花' } = {}) {
     decal.attachToViewer(this.viewer);
-    const partGeometry = this.decalSourceForPart(decal.partId);
-    if (partGeometry && decal.partId != null && this.viewer) {
+    if (this.viewer?.partMeshes?.length) {
       decal.raycast = (origin, direction, filter, far) =>
-        this.viewer.raycastPartLocal(decal.partId, origin, direction, filter, far);
+        this.viewer.raycastVisiblePartsLocal(origin, direction, filter, far);
     }
-    const triangles = decal.rebuild(
-      partGeometry || this.state.modelData.geometry,
-      partGeometry ? null : this.decalFaceFilter(decal.partId),
-    );
+    const triangles = decal.rebuild(this.state.modelData.geometry, null);
     if (!triangles) {
       decal.dispose();
       return false;
     }
     this.state.decals.push(decal);
-    const ownerMesh = this.viewer?.partMeshes?.find(
-      (mesh) => mesh.userData.partId === decal.partId,
-    );
-    if (ownerMesh && decal.mesh) {
-      ownerMesh.add(decal.mesh);
-      decal.mesh.visible = decal.visible !== false;
-    }
     this.state.selectedDecalId = decal.id;
     if (history) {
       this.pushHistory({
@@ -5794,13 +5774,7 @@ class WarpaintApp {
     decals.forEach((decal, index) => {
       if (!decal.mesh) return;
       decal.mesh.renderOrder = 60 + index;
-      decal.mesh.visible =
-        decal.visible !== false &&
-        !(
-          decal.partId != null &&
-          (this.state.hiddenPartIds?.has(decal.partId) ||
-            this.state.filterHiddenPartIds?.has(decal.partId))
-        );
+      decal.mesh.visible = decal.visible !== false;
     });
     this.el.decalCount.textContent = String(decals.length);
     if (this.el.layerDecalCount) this.el.layerDecalCount.textContent = String(decals.length);

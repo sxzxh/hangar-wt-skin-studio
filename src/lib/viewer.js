@@ -1175,6 +1175,69 @@ export class Viewer {
     };
   }
 
+  raycastVisiblePartsLocal(origin, direction, faceFilter = null, far = Infinity) {
+    const activeParts = (this.partMeshes || []).filter(
+      (partMesh) => partMesh.visible !== false,
+    );
+    if (!activeParts.length) return null;
+    const rayOrigin = origin.clone();
+    const rayDirection = direction.clone().normalize();
+    const raycaster = this.decalRaycaster;
+    raycaster.set(rayOrigin, rayDirection);
+    raycaster.near = 0;
+    raycaster.far = far;
+    raycaster.firstHitOnly = true;
+    const hit = raycaster.intersectObjects(activeParts, false)[0] || null;
+    if (!hit) return null;
+    const partMesh = hit.object;
+    const localPoint = partMesh.worldToLocal(hit.point.clone());
+    const faceNormal = hit.face?.normal?.clone?.() || new THREE.Vector3(0, 1, 0);
+    return {
+      ...hit,
+      object: partMesh,
+      point: localPoint,
+      faceNormal,
+      distance: hit.distance,
+      faceIndex: hit.faceIndex,
+    };
+  }
+
+  getVisibleCombinedGeometry() {
+    const activeParts = (this.partMeshes || []).filter(
+      (partMesh) => partMesh.visible !== false,
+    );
+    if (!activeParts.length) return null;
+    const positions = [];
+    const uvs = [];
+    const indices = [];
+    for (const partMesh of activeParts) {
+      const geometry = partMesh.geometry;
+      const position = geometry.getAttribute('position');
+      const uv = geometry.getAttribute('uv');
+      const index = geometry.getIndex();
+      const offset = positions.length / 3;
+      for (let i = 0; i < position.count; i += 1) {
+        positions.push(position.getX(i), position.getY(i), position.getZ(i));
+        uvs.push(uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0);
+      }
+      if (index) {
+        for (let i = 0; i < index.count; i += 1) {
+          indices.push(index.getX(i) + offset);
+        }
+      } else {
+        for (let i = 0; i < position.count; i += 1) indices.push(i + offset);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+    return geometry;
+  }
+
   raycastNDC(ndc, faceFilter = null) {
     if (!this.mesh) return null;
     this.raycaster.firstHitOnly = true;
