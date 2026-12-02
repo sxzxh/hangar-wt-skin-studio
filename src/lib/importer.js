@@ -789,16 +789,43 @@ function flattenScene(scene) {
   // Blender keeps one object per imported mesh/group. Do not split an object
   // by material or by connectivity: material splits create artificial duplicate
   // "objects" that do not exist in the Blender outliner.
+  const finalParts = parts.map((part, index) => ({
+    ...part,
+    faceCount: partFaceCounts[index],
+  }));
+  const partGeometries = finalParts.map((part) => ({
+    partId: part.id,
+    name: part.name,
+    positions: [],
+    uvs: [],
+    indices: [],
+    faceIndices: [],
+  }));
+  for (let face = 0; face < faceCount; face += 1) {
+    const part = partGeometries[partIndices[face]];
+    if (!part) continue;
+    const base = part.positions.length / 3;
+    part.faceIndices.push(face);
+    for (let corner = 0; corner < 3; corner += 1) {
+      const p = face * 9 + corner * 3;
+      part.positions.push(
+        usedPositions[p],
+        usedPositions[p + 1],
+        usedPositions[p + 2],
+      );
+      const u = face * 6 + corner * 2;
+      part.uvs.push(uvs[u], uvs[u + 1]);
+      part.indices.push(base + corner);
+    }
+  }
   return {
     positions: usedPositions,
     uvs: uvs.subarray(0, faceCount * 6),
     materialIndices: materialIndices.subarray(0, faceCount),
     materials,
-    parts: parts.map((part, index) => ({
-      ...part,
-      faceCount: partFaceCounts[index],
-    })),
+    parts: finalParts,
     partIndices: partIndices.subarray(0, faceCount),
+    partGeometries,
     faceCount,
     meshCount,
     sourceHasUv,
@@ -2148,6 +2175,21 @@ async function buildModelFromScene(scene, meta, options = {}) {
       faceParts[i] = source.partIndices[sourceFace] ?? 0;
     }
   }
+  if (uvMode === 'material-tiles' && source.partGeometries && finals.geometry) {
+    const uvAttr = finals.geometry.getAttribute('uv');
+    if (uvAttr) {
+      for (const entry of source.partGeometries) {
+        entry.faceIndices?.forEach((faceIndex, offset) => {
+          for (let corner = 0; corner < 3; corner += 1) {
+            entry.uvs[offset * 6 + corner * 2] = uvAttr.getX(faceIndex * 3 + corner);
+            entry.uvs[offset * 6 + corner * 2 + 1] = uvAttr.getY(
+              faceIndex * 3 + corner,
+            );
+          }
+        });
+      }
+    }
+  }
   const finalPartCounts = new Uint32Array(source.parts.length);
   for (let i = 0; i < faceParts.length; i += 1) {
     if (faceParts[i] < finalPartCounts.length) finalPartCounts[faceParts[i]] += 1;
@@ -2215,6 +2257,7 @@ async function buildModelFromScene(scene, meta, options = {}) {
     geometry: finals.geometry,
     parts,
     faceParts,
+    partGeometries: source.partGeometries,
     baseCanvas: baked.canvas,
     chartMask: baked.mask,
     textureSize,

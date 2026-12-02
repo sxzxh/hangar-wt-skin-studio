@@ -12,7 +12,7 @@ contextBridge.exposeInMainWorld('desktop', {
   },
   saveFile: (payload) => ipcRenderer.invoke('hangar:save-file', payload),
   blender: {
-    open: () => ipcRenderer.invoke('hangar:open-blender'),
+    open: (payload) => ipcRenderer.invoke('hangar:open-blender', payload),
     importScene: () => ipcRenderer.invoke('hangar:blender-scene-import'),
     hideParts: (payload) => ipcRenderer.invoke('hangar:blender-scene-hide', payload),
     syncScene: (payload) => ipcRenderer.invoke('hangar:blender-scene-sync', payload),

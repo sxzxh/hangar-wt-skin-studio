@@ -494,6 +494,7 @@ const IDS = {
   exitAppBtn: 'exitAppBtn',
   resetOrientation: 'resetOrientation',
   openBlenderBtn: 'openBlenderBtn',
+  openBlenderSceneBtn: 'openBlenderSceneBtn',
   blenderExportBtn: 'blenderExportBtn',
   blenderPullBtn: 'blenderPullBtn',
   blenderReloadMeshBtn: 'blenderReloadMeshBtn',
@@ -752,7 +753,13 @@ class WarpaintApp {
       getAssetLibrary: () => this.assetLibrary,
       getChartMask: () => this.state.modelData?.chartMask || null,
       onPlaceDecal: (payload) => this.placeDecalLayer(payload),
-      isFaceAllowed: (faceIndex) => {
+      isFaceAllowed: (faceIndex, hit = null) => {
+        if (this.viewer?.partMeshes?.length) {
+          const selected = this.state.selectedPartIds;
+          if (!(selected instanceof Set) || selected.size === 0) return true;
+          const partId = hit?.object?.userData?.partId;
+          return partId != null && selected.has(partId);
+        }
         const faceParts = this.state.modelData?.faceParts;
         if (!faceParts) return true;
         const partId = faceParts[faceIndex];
@@ -1559,7 +1566,11 @@ class WarpaintApp {
     this.el.partPickBtn?.classList.toggle('is-active', this.state.partPicking);
     this.viewer?.canvas.classList.toggle('is-part-picking', this.state.partPicking);
     if (this.state.partPicking) {
-      this.toasts.show('点击模型可连续多选部件 · 再点已选部件取消 · Esc 完成', 'info', 3600);
+      this.toasts.show(
+        '点击替换选择 · Shift/Ctrl 追加 · 再点已选部件取消 · Esc 完成',
+        'info',
+        3600,
+      );
     }
   }
 
@@ -1709,17 +1720,50 @@ class WarpaintApp {
           event.clientY,
           (faceIndex) => !faceParts || !hidden?.has(faceParts[faceIndex]),
         );
-        const partId = hit?.faceIndex != null
-          ? faceParts?.[hit.faceIndex]
-          : null;
+        const partId =
+          hit?.object?.userData?.partId ??
+          (hit?.point ? this.resolvePartAtPoint(hit.point) : null);
         if (partId == null) {
           this.toasts.show('没有点中部件，请再试一次', 'info', 2200);
           return;
         }
-        this.selectPart(partId, { additive: true });
+        this.selectPart(partId, {
+          additive:
+            event.ctrlKey || event.metaKey || event.shiftKey || event.altKey,
+        });
       },
       true,
     );
+  }
+
+  resolvePartAtPoint(worldPoint) {
+    const mesh = this.viewer?.mesh;
+    const parts = this.state.modelData?.parts || [];
+    if (!mesh || !worldPoint) return null;
+    const local = mesh.worldToLocal(worldPoint.clone());
+    let bestId = null;
+    let bestVolume = Infinity;
+    for (const part of parts) {
+      const bounds = part.bounds;
+      if (!bounds?.min || !bounds?.max) continue;
+      const size = bounds.size || { x: 0, y: 0, z: 0 };
+      const eps = Math.max(0.0005, Math.max(size.x, size.y, size.z) * 0.04);
+      if (
+        local.x >= bounds.min.x - eps &&
+        local.x <= bounds.max.x + eps &&
+        local.y >= bounds.min.y - eps &&
+        local.y <= bounds.max.y + eps &&
+        local.z >= bounds.min.z - eps &&
+        local.z <= bounds.max.z + eps
+      ) {
+        const volume = Math.max(1e-8, size.x * size.y * size.z);
+        if (volume < bestVolume) {
+          bestVolume = volume;
+          bestId = part.id;
+        }
+      }
+    }
+    return bestId;
   }
 
   renderPartList() {
@@ -1795,8 +1839,8 @@ class WarpaintApp {
       list.innerHTML = '<div class="layer-empty">没有匹配的部件</div>';
       return;
     }
-    const groups = new Map();
     const useCollections = Boolean(this.state.modelData?.blenderCollections?.length);
+    const groups = new Map();
     for (const part of filtered) {
       const id = useCollections
         ? part.blenderCollection || 'Collection'
@@ -1805,17 +1849,21 @@ class WarpaintApp {
       groups.get(id).push(part);
     }
     const ordered = useCollections
-      ? [...groups.entries()].map(([id, items]) => ({
-          id,
-          label: id,
-          color: categoryInfo(items[0]?.category || 'other').color,
-          items,
-        }))
+      ? [...groups.entries()]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([id, items]) => ({
+            id,
+            label: id,
+            color: categoryInfo(items[0]?.category || 'other').color,
+            items: [...items].sort((a, b) => a.name.localeCompare(b.name)),
+          }))
       : PART_CATEGORIES.filter((item) => groups.has(item.id)).map((item) => ({
           id: item.id,
           label: item.label,
           color: item.color,
-          items: groups.get(item.id),
+          items: [...groups.get(item.id)].sort((a, b) =>
+            a.name.localeCompare(b.name),
+          ),
         }));
     const rootLabel = useCollections ? 'Scene Collection' : 'Collection';
     const rows = [
@@ -1857,10 +1905,20 @@ class WarpaintApp {
 
   partGroupParts(categoryId) {
     const model = this.state.modelData;
+    if (String(categoryId).startsWith('name:')) {
+      const prefix = String(categoryId).slice(5);
+      return (model?.parts || []).filter((part) => {
+        if (!part.faceCount) return false;
+        const hash = part.name.lastIndexOf('#');
+        const partPrefix = hash > 0 ? part.name.slice(0, hash) : '';
+        return partPrefix === prefix;
+      });
+    }
     const useCollections = Boolean(model?.blenderCollections?.length);
     return (model?.parts || []).filter(
       (part) =>
         part.faceCount > 0 &&
+        !this.state.hiddenPartIds?.has(part.id) &&
         (useCollections
           ? (part.blenderCollection || 'Collection') === categoryId
           : (part.category || 'other') === categoryId),
@@ -1909,6 +1967,8 @@ class WarpaintApp {
       this.state.hiddenPartIds.delete(partId);
     } else {
       this.state.hiddenPartIds.add(partId);
+      this.state.selectedPartIds?.delete(partId);
+      if (this.state.activePartId === partId) this.state.activePartId = null;
     }
     this.syncPartVisibility();
     this.toasts.show(
@@ -1985,7 +2045,11 @@ class WarpaintApp {
       ...(this.state.filterHiddenPartIds || []),
     ]);
     this.viewer?.setPartVisibility(hidden, this.state.modelData?.faceParts);
+    for (const id of hidden) this.state.selectedPartIds?.delete(id);
+    if (!this.state.selectedPartIds?.size) this.viewer?.clearPartHighlight();
     this.rebuildDecals();
+    this.renderDecalObjects();
+    this.hideDecalPreview();
     this.queueBlenderVisibilitySync();
     if (
       this.state.activePartId != null &&
@@ -2047,6 +2111,50 @@ class WarpaintApp {
     );
   }
 
+  selectPartComponent(partId, { additive = false } = {}) {
+    if (this.state.partSelectionLocked) {
+      this.toasts.show('部件选区已锁定，先解锁再修改选择', 'info', 1800);
+      return;
+    }
+    const parts = this.state.modelData?.parts || [];
+    const part = parts.find((entry) => entry.id === partId);
+    if (!part) return;
+    const root = part.name.split('#')[0];
+    const componentIds = parts
+      .filter((entry) => entry.name.split('#')[0] === root)
+      .map((entry) => entry.id);
+    if (!this.state.selectedPartIds) this.state.selectedPartIds = new Set();
+    if (additive) {
+      const allSelected = componentIds.every((id) => this.state.selectedPartIds.has(id));
+      for (const id of componentIds) {
+        if (allSelected) this.state.selectedPartIds.delete(id);
+        else if (!this.state.hiddenPartIds.has(id)) this.state.selectedPartIds.add(id);
+      }
+    } else {
+      this.state.selectedPartIds = new Set(
+        componentIds.filter((id) => !this.state.hiddenPartIds.has(id)),
+      );
+    }
+    if (this.state.selectedPartIds.size) {
+      this.state.activePartId = componentIds.find((id) =>
+        this.state.selectedPartIds.has(id),
+      );
+      this.viewer?.setPartHighlights(
+        this.state.modelData.faceParts,
+        this.state.selectedPartIds,
+      );
+    } else {
+      this.state.activePartId = null;
+      this.viewer?.clearPartHighlight();
+    }
+    this.renderPartList();
+    this.toasts.show(
+      `已选择组件「${root}」· ${componentIds.length} 个 Blender 对象`,
+      'info',
+      2600,
+    );
+  }
+
   togglePartSelected(partId) {
     if (this.state.partSelectionLocked) {
       this.toasts.show('部件选区已锁定，先解锁再修改选择', 'info', 1800);
@@ -2099,6 +2207,9 @@ class WarpaintApp {
     if (!this.state.selectedPartIds?.size) return;
     const count = this.state.selectedPartIds.size;
     for (const id of this.state.selectedPartIds) this.state.hiddenPartIds.add(id);
+    this.state.selectedPartIds.clear();
+    this.state.activePartId = null;
+    this.viewer?.clearPartHighlight();
     this.state.selectedPartIds.clear();
     this.state.activePartId = null;
     this.viewer?.clearPartHighlight();
@@ -2900,6 +3011,20 @@ class WarpaintApp {
         this.markDirty(true);
         this.el.wireframeToggle.checked = this.state.wireframe;
       });
+    });
+    this.el.openBlenderSceneBtn?.addEventListener('click', async () => {
+      if (!this.state.blenderScenePath) {
+        this.toasts.error('请先用“Blender 内核导入模型”生成 Blender 场景');
+        return;
+      }
+      try {
+        const result = await window.desktop.blender.open({
+          scenePath: this.state.blenderScenePath,
+        });
+        this.toasts.success(`已在 Blender 中打开场景：${result.blender}`, 4200);
+      } catch (error) {
+        this.toasts.error(`打开 Blender 失败：${error.message}`, 6000);
+      }
     });
     this.el.openBlenderBtn?.addEventListener('click', async () => {
       if (!window.desktop?.blender?.open) {
@@ -4849,7 +4974,12 @@ class WarpaintApp {
         this.toasts.error('请把模板中心单击在模型表面');
         return true;
       }
-      const mesh = this.viewer.mesh;
+      const etchPartId =
+        hit?.object?.userData?.partId ?? this.state.activePartId;
+      const mesh =
+        this.viewer.partMeshes?.find(
+          (partMesh) => partMesh.userData.partId === etchPartId,
+        ) || this.viewer.mesh;
       const camera = this.viewer.camera;
       const inverseModel = new THREE.Matrix4().copy(mesh.matrixWorld).invert();
       const localAnchor = mesh.worldToLocal(hit.point.clone());
@@ -4945,7 +5075,8 @@ class WarpaintApp {
         flipY: Boolean(this.state.stamp.flipY),
         opacity: Number(this.state.stamp.opacity) || 100,
         blend: this.state.stamp.blend,
-        partId: this.state.activePartId,
+        partId:
+          hit?.object?.userData?.partId ?? this.state.activePartId,
       });
       const added = this.addDecalObject(decal, { history: false });
       if (!added) {
@@ -5415,7 +5546,13 @@ class WarpaintApp {
   }
 
   decalFaceFilter(partId, { includeHidden = false } = {}) {
-    return (faceIndex) => {
+    return (faceIndex, hit = null) => {
+      if (this.viewer?.partMeshes?.length) {
+        const hitPart = hit?.object?.userData?.partId;
+        if (partId != null && hitPart !== partId) return false;
+        if (!includeHidden && this.state.hiddenPartIds?.has(hitPart)) return false;
+        return true;
+      }
       const faceParts = this.state.modelData?.faceParts;
       if (!faceParts) return partId == null;
       const facePart = faceParts[faceIndex];
@@ -5425,14 +5562,69 @@ class WarpaintApp {
     };
   }
 
+  decalSourceForPart(partId) {
+    if (partId == null || !this.viewer?.partMeshes?.length) return null;
+    const partMesh = this.viewer.partMeshes.find(
+      (mesh) => mesh.userData.partId === partId,
+    );
+    return partMesh?.geometry || null;
+  }
+
+  resolveDecalPartId(decal) {
+    const anchor = decal?.anchor;
+    const parts = this.state.modelData?.parts || [];
+    if (!anchor) return decal?.partId ?? null;
+    let bestId = decal?.partId ?? null;
+    let bestVolume = Infinity;
+    for (const part of parts) {
+      const bounds = part.bounds;
+      if (!bounds?.min || !bounds?.max) continue;
+      if (
+        anchor.x >= bounds.min.x &&
+        anchor.x <= bounds.max.x &&
+        anchor.y >= bounds.min.y &&
+        anchor.y <= bounds.max.y &&
+        anchor.z >= bounds.min.z &&
+        anchor.z <= bounds.max.z
+      ) {
+        const size = bounds.size || { x: 0, y: 0, z: 0 };
+        const volume = Math.max(1e-8, size.x * size.y * size.z);
+        if (volume < bestVolume) {
+          bestVolume = volume;
+          bestId = part.id;
+        }
+      }
+    }
+    return bestId;
+  }
+
   rebuildDecals() {
     if (!this.state.modelData?.geometry) return;
     for (const decal of this.state.decals || []) {
+      if (decal.partId == null) decal.partId = this.resolveDecalPartId(decal);
       if (!decal.mesh) decal.attachToViewer(this.viewer);
+      const partGeometry = this.decalSourceForPart(decal.partId);
+      if (partGeometry && decal.partId != null && this.viewer) {
+        decal.raycast = (origin, direction, filter, far) =>
+          this.viewer.raycastPartLocal(
+            decal.partId,
+            origin,
+            direction,
+            filter,
+            far,
+          );
+      }
       decal.rebuild(
-        this.state.modelData.geometry,
-        this.decalFaceFilter(decal.partId),
+        partGeometry || this.state.modelData.geometry,
+        partGeometry ? null : this.decalFaceFilter(decal.partId),
       );
+      const ownerMesh = this.viewer?.partMeshes?.find(
+        (mesh) => mesh.userData.partId === decal.partId,
+      );
+      if (ownerMesh && decal.mesh) {
+        if (decal.mesh.parent !== ownerMesh) ownerMesh.add(decal.mesh);
+        decal.mesh.visible = decal.visible !== false;
+      }
     }
   }
 
@@ -5463,9 +5655,10 @@ class WarpaintApp {
           .normalize();
         decal[key] = { x: vector.x, y: vector.y, z: vector.z };
       }
+      const partGeometry = this.decalSourceForPart(decal.partId);
       decal.rebuild(
-        this.state.modelData.geometry,
-        this.decalFaceFilter(decal.partId),
+        partGeometry || this.state.modelData.geometry,
+        partGeometry ? null : this.decalFaceFilter(decal.partId),
       );
     }
   }
@@ -5483,15 +5676,27 @@ class WarpaintApp {
 
   addDecalObject(decal, { history = true, historyLabel = '添加贴花' } = {}) {
     decal.attachToViewer(this.viewer);
+    const partGeometry = this.decalSourceForPart(decal.partId);
+    if (partGeometry && decal.partId != null && this.viewer) {
+      decal.raycast = (origin, direction, filter, far) =>
+        this.viewer.raycastPartLocal(decal.partId, origin, direction, filter, far);
+    }
     const triangles = decal.rebuild(
-      this.state.modelData.geometry,
-      this.decalFaceFilter(decal.partId),
+      partGeometry || this.state.modelData.geometry,
+      partGeometry ? null : this.decalFaceFilter(decal.partId),
     );
     if (!triangles) {
       decal.dispose();
       return false;
     }
     this.state.decals.push(decal);
+    const ownerMesh = this.viewer?.partMeshes?.find(
+      (mesh) => mesh.userData.partId === decal.partId,
+    );
+    if (ownerMesh && decal.mesh) {
+      ownerMesh.add(decal.mesh);
+      decal.mesh.visible = decal.visible !== false;
+    }
     this.state.selectedDecalId = decal.id;
     if (history) {
       this.pushHistory({
@@ -5587,7 +5792,15 @@ class WarpaintApp {
     const layerList = this.el.layerDecalList;
     const decals = this.state.decals || [];
     decals.forEach((decal, index) => {
-      if (decal.mesh) decal.mesh.renderOrder = 60 + index;
+      if (!decal.mesh) return;
+      decal.mesh.renderOrder = 60 + index;
+      decal.mesh.visible =
+        decal.visible !== false &&
+        !(
+          decal.partId != null &&
+          (this.state.hiddenPartIds?.has(decal.partId) ||
+            this.state.filterHiddenPartIds?.has(decal.partId))
+        );
     });
     this.el.decalCount.textContent = String(decals.length);
     if (this.el.layerDecalCount) this.el.layerDecalCount.textContent = String(decals.length);
@@ -5750,6 +5963,15 @@ class WarpaintApp {
       this.toasts.error('没有命中模型表面，请换一个位置');
       return;
     }
+    const hitPartId = hit.object?.userData?.partId;
+    if (
+      hitPartId != null &&
+      (this.state.hiddenPartIds?.has(hitPartId) ||
+        this.state.filterHiddenPartIds?.has(hitPartId))
+    ) {
+      this.toasts.error('该部件已隐藏，贴花不会穿透到被隐藏表面');
+      return;
+    }
     this.state.decalPlacing = true;
     try {
       const mesh = this.viewer.mesh;
@@ -5794,7 +6016,7 @@ class WarpaintApp {
         flipY: stamp.flipY,
         opacity: stamp.opacity,
         blend: stamp.blend,
-        partId: this.state.activePartId,
+        partId: hit?.object?.userData?.partId ?? this.state.activePartId,
       });
       if (!this.addDecalObject(decal)) {
         this.toasts.error('贴花没有落到可见表面，请调整位置或大小');
@@ -5814,6 +6036,8 @@ class WarpaintApp {
       this.toasts.error(`贴花添加失败：${error.message || error}`, 6000);
     } finally {
       this.state.decalPlacing = false;
+      this._decalPreviewPosition = null;
+      this.hideDecalPreview();
     }
   }
 

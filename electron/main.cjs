@@ -261,7 +261,7 @@ async function createWindow() {
     minHeight: 700,
     show: false,
     backgroundColor: '#0c0e0e',
-    title: 'HANGAR — 战雷涂装工坊 v1.3.1',
+    title: 'HANGAR — 战雷涂装工坊 v1.4.0',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     autoHideMenuBar: true,
     webPreferences: {
@@ -811,7 +811,7 @@ async function startCdkWatch(outputDir) {
 }
 
 function registerIpc() {
-  ipcMain.handle('hangar:open-blender', async () => {
+  ipcMain.handle('hangar:open-blender', async (_event, payload = {}) => {
     const blenderDir = process.env.HANGAR_BLENDER_DIR || 'H:\\blander';
     const blenderExe = path.join(blenderDir, 'blender.exe');
     if (!fs.existsSync(blenderExe)) {
@@ -857,7 +857,9 @@ function registerIpc() {
       ].join('\n'),
       'utf8',
     );
-    const child = spawn(blenderExe, [], {
+    const scenePath = String(payload.scenePath || '');
+    const args = scenePath && fs.existsSync(scenePath) ? [scenePath] : [];
+    const child = spawn(blenderExe, args, {
       detached: true,
       stdio: 'ignore',
       windowsHide: false,
