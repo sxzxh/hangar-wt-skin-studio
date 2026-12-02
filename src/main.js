@@ -495,6 +495,7 @@ const IDS = {
   resetOrientation: 'resetOrientation',
   openBlenderBtn: 'openBlenderBtn',
   openBlenderSceneBtn: 'openBlenderSceneBtn',
+  isolateUvBtn: 'isolateUvBtn',
   blenderExportBtn: 'blenderExportBtn',
   blenderPullBtn: 'blenderPullBtn',
   blenderReloadMeshBtn: 'blenderReloadMeshBtn',
@@ -3011,6 +3012,35 @@ class WarpaintApp {
         this.markDirty(true);
         this.el.wireframeToggle.checked = this.state.wireframe;
       });
+    });
+    this.el.isolateUvBtn?.addEventListener('click', async () => {
+      if (!this.state.blenderScenePath) {
+        this.toasts.error('请先用“Blender 内核导入模型”生成 Blender 场景');
+        return;
+      }
+      if (this.state.busy) return;
+      this.state.busy = true;
+      try {
+        this.toasts.show('正在分离左右材质并烘焙独立贴图…', 'info', 6000);
+        const result = await window.desktop.blender.isolateUV({
+          scenePath: this.state.blenderScenePath,
+        });
+        if (!result?.ok || !result.data) throw new Error('UV 隔离失败');
+        const bytes = result.data instanceof Uint8Array
+          ? result.data
+          : new Uint8Array(result.data);
+        const file = new File([bytes], result.name || 'uv-isolated.glb', {
+          type: 'model/gltf-binary',
+        });
+        await this.handleModelImport([file], {
+          skipDirtyConfirm: true,
+        });
+        this.toasts.success('UV 已隔离：左右部件使用独立材质贴图', 6000);
+      } catch (error) {
+        this.toasts.error(`UV 隔离失败：${error.message}`, 7000);
+      } finally {
+        this.state.busy = false;
+      }
     });
     this.el.openBlenderSceneBtn?.addEventListener('click', async () => {
       if (!this.state.blenderScenePath) {
