@@ -6852,6 +6852,20 @@ class WarpaintApp {
     }
     this.markDirty(true);
     this.updateHistoryButtons();
+    if (this.state.finalPreview) this.scheduleFinalPreviewRefresh();
+  }
+
+  scheduleFinalPreviewRefresh() {
+    clearTimeout(this._finalPreviewTimer);
+    this._finalPreviewTimer = setTimeout(async () => {
+      if (!this.state.finalPreview || this.state.busy) return;
+      try {
+        const baked = await this.buildExportCanvas();
+        if (this.state.finalPreview) this.viewer.attachTexture(baked);
+      } catch (error) {
+        console.warn('[HANGAR] Final preview refresh failed:', error);
+      }
+    }, 450);
   }
 
   updateHistoryButtons() {
