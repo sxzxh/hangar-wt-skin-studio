@@ -276,6 +276,25 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
     if (mode === 'light') c.filter = 'brightness(1.12)';
     c.drawImage(tmp, 0, 0); c.filter = 'none'; c.restore(); render();
   }
+  window.addEventListener('keydown', (e) => {
+    const tag = (document.activeElement?.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+    const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); undo(); return; }
+    if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); $('save').click(); return; }
+    if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); state.selection = null; render(); return; }
+    if (k === '[') { brush.size = Math.max(1, Math.round(brush.size * 0.85)); $('size').value = brush.size; $('sizeLabel').textContent = brush.size; return; }
+    if (k === ']') { brush.size = Math.min(400, Math.round(brush.size * 1.18)); $('size').value = brush.size; $('sizeLabel').textContent = brush.size; return; }
+    const map = { b: 'brush', e: 'eraser', g: 'gradient', i: 'picker', m: 'marquee', s: 'clone', t: 'text', u: 'fill' };
+    if (map[k]) { state.tool = map[k]; document.querySelectorAll('.tool').forEach(b => b.classList.toggle('active', b.dataset.tool === state.tool)); e.preventDefault(); return; }
+    if (k === 'o') {
+      const cycle = ['dodge', 'burn', 'sponge'];
+      const idx = cycle.indexOf(state.tool);
+      state.tool = cycle[(idx + 1) % cycle.length];
+      document.querySelectorAll('.tool').forEach(b => b.classList.toggle('active', b.dataset.tool === state.tool));
+    }
+  });
+
   canvas.addEventListener('pointerdown', (e) => {
     if (!activeLayer()) return;
     brush.alt = e.altKey; const p = point(e);
