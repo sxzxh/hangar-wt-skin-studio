@@ -36,6 +36,7 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
 .layer .meta small{font-size:9px;color:var(--muted)}
 .layer .eye{font-size:12px;opacity:.8}
 .hint{font-size:10px;color:var(--muted);line-height:1.5;margin-top:8px}
+.modal[hidden]{display:none}.modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:100}.modal-box{background:#171b18;border:1px solid #3a3f3a;padding:16px;border-radius:10px;width:320px}.modal-box h3{margin:0 0 10px;color:#d6a34b;font-size:13px}.modal-box input{width:100%;padding:8px;background:#0f1211;border:1px solid #2b302d;color:#e8e2d4;border-radius:6px;margin-bottom:10px}.modal-box .row{display:flex;gap:8px}.modal-box button{flex:1}
 </style>
 </head>
 <body>
@@ -142,7 +143,7 @@ function layerById(id) { return state.layers.find(l => l.id === id); }
     const list = $('layers'); list.innerHTML = '';
     [...state.layers].reverse().forEach((layer) => {
       const row = document.createElement('div'); row.className = 'layer' + (layer.id === state.active ? ' active' : '');
-      const img = document.createElement('img'); img.src = layer.canvas.toDataURL('image/png');
+      const img = document.createElement('img'); if (layer.type === 'text') { const tc=document.createElement('canvas'); tc.width=64; tc.height=64; const tx=tc.getContext('2d'); tx.fillStyle='#1b1d18'; tx.fillRect(0,0,64,64); tx.fillStyle=layer.color; tx.font='bold 28px sans-serif'; tx.fillText('T',18,45); img.src=tc.toDataURL(); } else img.src = layer.canvas.toDataURL('image/png');
       const meta = document.createElement('div'); meta.className = 'meta';
       const b = document.createElement('b'); b.textContent = layer.name;
       const s = document.createElement('small'); s.textContent = Math.round(layer.opacity * 100) + '% · ' + (layer.maskEnabled ? '蒙版' : '无蒙版');
@@ -150,6 +151,7 @@ function layerById(id) { return state.layers.find(l => l.id === id); }
       const eye = document.createElement('span'); eye.className = 'eye'; eye.textContent = layer.visible ? '●' : '○';
       eye.onclick = (e) => { e.stopPropagation(); layer.visible = !layer.visible; render(); };
       row.append(img, meta, eye);
+      row.ondblclick = async () => { if (layer.type === 'text') { const v = await askText(layer.text); if (v != null && v !== '') { layer.text = v; layer.name = '文字: ' + v.slice(0, 12); render(); } } };
       row.onclick = () => { state.active = layer.id; state.maskEditing = false; $('maskBtn').classList.remove('primary'); $('blend').value = layer.blend; $('opacity').value = Math.round(layer.opacity * 100); $('opacityLabel').textContent = Math.round(layer.opacity * 100); renderLayers(); };
       list.appendChild(row);
     });
@@ -159,6 +161,11 @@ function layerById(id) { return state.layers.find(l => l.id === id); }
     const tmp = document.createElement('canvas'); tmp.width = canvas.width; tmp.height = canvas.height; const tc = tmp.getContext('2d');
     state.layers.forEach((layer) => {
       if (!layer.visible) return;
+      if (layer.type === 'text') {
+        ctx.save(); ctx.globalAlpha = layer.opacity; ctx.globalCompositeOperation = layer.blend;
+        ctx.fillStyle = layer.color; ctx.font = 'bold ' + layer.size + 'px "Microsoft YaHei",sans-serif'; ctx.textBaseline = 'middle';
+        ctx.fillText(layer.text, layer.x, layer.y); ctx.restore(); return;
+      }
       if (layer.type === 'adjustment') {
         const snap = document.createElement('canvas'); snap.width = canvas.width; snap.height = canvas.height;
         snap.getContext('2d').drawImage(canvas, 0, 0);
@@ -346,20 +353,36 @@ function layerById(id) { return state.layers.find(l => l.id === id); }
     }
   });
 
-  canvas.addEventListener('pointerdown', (e) => {
+  function askText(initial = '') {
+    return new Promise((resolve) => {
+      const modal = document.getElementById('textModal');
+      const input = document.getElementById('textModalInput');
+      input.value = initial || '';
+      modal.hidden = false; input.focus(); input.select();
+      const done = (value) => { modal.hidden = true; cleanup(); resolve(value); };
+      const ok = () => done(input.value.trim());
+      const cancel = () => done(null);
+      const key = (e) => { if (e.key === 'Enter') ok(); if (e.key === 'Escape') cancel(); };
+      function cleanup() { document.getElementById('textModalOk').removeEventListener('click', ok); document.getElementById('textModalCancel').removeEventListener('click', cancel); input.removeEventListener('keydown', key); }
+      document.getElementById('textModalOk').addEventListener('click', ok);
+      document.getElementById('textModalCancel').addEventListener('click', cancel);
+      input.addEventListener('keydown', key);
+    });
+  }
+  canvas.addEventListener('pointerdown', async (e) => {
     if (!activeLayer()) return;
     brush.alt = e.altKey; const p = point(e);
     if (state.tool === 'move') {
       const l = activeLayer(); if (!l) return; pushUndo();
-      state.moving = { start: p, snapshot: (() => { const c = document.createElement('canvas'); c.width = l.canvas.width; c.height = l.canvas.height; c.getContext('2d').drawImage(l.canvas, 0, 0); return c; })() };
+      if (l.type === 'text') { state.moving = { type: 'text', id: l.id, start: p, x0: l.x, y0: l.y }; }
+      else state.moving = { start: p, snapshot: (() => { const c = document.createElement('canvas'); c.width = l.canvas.width; c.height = l.canvas.height; c.getContext('2d').drawImage(l.canvas, 0, 0); return c; })() };
       canvas.setPointerCapture(e.pointerId); return;
     }
     if (state.tool === 'picker') { pickColor(p); return; }
     if (state.tool === 'text') {
-      const text = prompt('输入文字'); if (!text) return;
-      const l = activeLayer(); const c = l.canvas.getContext('2d'); pushUndo(); c.save(); applyClip(c);
-      c.fillStyle = brush.color; c.font = 'bold ' + Math.max(12, brush.size) + 'px "Microsoft YaHei",sans-serif'; c.textBaseline = 'middle';
-      c.fillText(text, p.x, p.y); c.restore(); render(); return;
+      const text = await askText(''); if (!text) return;
+      const l = { id: crypto.randomUUID?.() || String(Date.now()+Math.random()), name: '文字: ' + text.slice(0, 12), type: 'text', text, x: p.x, y: p.y, size: Math.max(12, brush.size), color: brush.color, visible: true, opacity: 1, blend: 'source-over', maskEnabled: false, canvas: document.createElement('canvas'), mask: document.createElement('canvas') };
+      state.layers.push(l); state.active = l.id; render(); return;
     }
     if (state.tool === 'clone' && e.altKey) { state.cloneSource = p; render(); return; }
     if (state.tool === 'pen') {
@@ -381,6 +404,7 @@ function layerById(id) { return state.layers.find(l => l.id === id); }
   canvas.addEventListener('pointermove', (e) => {
     const p = point(e);
     if (state.tool === 'move' && state.moving) {
+      if (state.moving.type === 'text') { const l = layerById(state.moving.id); if (!l) return; l.x = state.moving.x0 + p.x - state.moving.start.x; l.y = state.moving.y0 + p.y - state.moving.start.y; render(); return; }
       const l = activeLayer(); if (!l) return;
       const dx = p.x - state.moving.start.x, dy = p.y - state.moving.start.y;
       const c = l.canvas.getContext('2d'); c.clearRect(0, 0, l.canvas.width, l.canvas.height);
@@ -443,7 +467,7 @@ function layerById(id) { return state.layers.find(l => l.id === id); }
   $('sharpenLayer').onclick = () => applyFilter('sharpen');
   $('lightLayer').onclick = () => applyFilter('light');
   $('addLayer').onclick = () => { const l = newLayer('图层 ' + (state.layers.length + 1)); state.layers.push(l); state.active = l.id; render(); };
-  $('dupLayer').onclick = () => { const src = activeLayer(); if (!src) return; const l = newLayer(src.name + ' 副本'); l.canvas.getContext('2d').drawImage(src.canvas, 0, 0); l.mask.getContext('2d').drawImage(src.mask, 0, 0); state.layers.push(l); state.active = l.id; render(); };
+  $('dupLayer').onclick = () => { const src = activeLayer(); if (!src) return; if (src.type === 'text') { const c = { ...src, id: crypto.randomUUID?.() || String(Date.now()+Math.random()), name: src.name + ' 副本' }; state.layers.push(c); state.active = c.id; render(); return; } const l = newLayer(src.name + ' 副本'); l.canvas.getContext('2d').drawImage(src.canvas, 0, 0); l.mask.getContext('2d').drawImage(src.mask, 0, 0); state.layers.push(l); state.active = l.id; render(); };
   $('delLayer').onclick = () => { if (state.layers.length <= 1) return; state.layers = state.layers.filter(l => l.id !== state.active); state.active = state.layers[state.layers.length - 1].id; render(); };
   $('blend').onchange = (e) => { const l = activeLayer(); if (l) { l.blend = e.target.value; render(); } };
   $('opacity').oninput = (e) => { const l = activeLayer(); if (l) { l.opacity = +e.target.value / 100; $('opacityLabel').textContent = e.target.value; render(); } };
@@ -462,5 +486,6 @@ function layerById(id) { return state.layers.find(l => l.id === id); }
   })();
 })();
 </script>
+<div class="modal" id="textModal" hidden><div class="modal-box"><h3 id="textModalTitle">输入文字</h3><input id="textModalInput" type="text"/><div class="row"><button id="textModalOk" class="primary">确定</button><button id="textModalCancel">取消</button></div></div></div>
 </body>
 </html>
