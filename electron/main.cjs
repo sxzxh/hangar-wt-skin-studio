@@ -263,7 +263,7 @@ async function createWindow() {
     minHeight: 700,
     show: false,
     backgroundColor: '#0c0e0e',
-    title: 'HANGAR — 战雷涂装工坊 v1.5.02',
+    title: 'HANGAR — 战雷涂装工坊 v1.5.03',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     autoHideMenuBar: true,
     webPreferences: {
