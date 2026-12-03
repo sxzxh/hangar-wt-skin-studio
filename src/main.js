@@ -74,6 +74,36 @@ const TOOL_META = {
     readoutTool: '圆头画笔',
     hint: '左键绘制 · 右键旋转视角 · 中键平移 · 滚轮缩放',
   },
+  rect: {
+    icon: 'box',
+    key: 'R',
+    kicker: 'SHAPE TOOL / RECT',
+    title: '矩形工具',
+    description: '在模型表面单击放置矩形；颜色与大小取自当前画笔。',
+    readoutKicker: 'SHAPE ACTIVE',
+    readoutTool: '矩形图形',
+    hint: '单击放置矩形 · 颜色使用当前画笔颜色 · 大小使用笔刷大小',
+  },
+  ellipse: {
+    icon: 'grid',
+    key: 'O',
+    kicker: 'SHAPE TOOL / ELLIPSE',
+    title: '椭圆工具',
+    description: '在模型表面单击放置椭圆；颜色与大小取自当前画笔。',
+    readoutKicker: 'SHAPE ACTIVE',
+    readoutTool: '椭圆图形',
+    hint: '单击放置椭圆 · 颜色使用当前画笔颜色 · 大小使用笔刷大小',
+  },
+  line: {
+    icon: 'crop',
+    key: 'L',
+    kicker: 'SHAPE TOOL / LINE',
+    title: '直线工具',
+    description: '在模型表面单击放置水平直线；颜色与大小取自当前画笔。',
+    readoutKicker: 'SHAPE ACTIVE',
+    readoutTool: '直线图形',
+    hint: '单击放置直线 · 颜色使用当前画笔颜色 · 大小使用笔刷大小',
+  },
   eraser: {
     icon: 'eraser',
     key: 'E',
@@ -825,6 +855,7 @@ class WarpaintApp {
     stage.addEventListener(
       'pointerdown',
       (event) => {
+        if (this.handleShapePointerDown(event)) return;
         if (this.handleEtchPointerDown(event)) return;
         if (!this.beginDecalGesture(event)) return;
         event.preventDefault();
@@ -4379,7 +4410,8 @@ class WarpaintApp {
     this.el.stage.classList.toggle('is-space-nav', this.state.spaceHeld && this.state.mode !== 'view');
     this.el.stage.classList.toggle(
       'is-brush-tool',
-      !viewing && ['brush', 'eraser', 'stamp'].includes(this.state.tool),
+      !viewing &&
+        ['brush', 'eraser', 'stamp', 'rect', 'ellipse', 'line'].includes(this.state.tool),
     );
     if (viewing) this.painter?.hideCursor();
   }
@@ -4418,10 +4450,12 @@ class WarpaintApp {
           : '贴花尺寸'
         : '笔刷大小';
     }
-    const showColor = ['brush', 'fill', 'picker', 'stamp'].includes(tool) && !isStamp;
+    const isShape = ['rect', 'ellipse', 'line'].includes(tool);
+    const showColor =
+      (['brush', 'fill', 'picker', 'stamp'].includes(tool) || isShape) && !isStamp;
     this.el.colorSection.hidden = !showColor;
     this.el.stampSection.hidden = !isStamp;
-    this.el.brushSection.hidden = !['brush', 'eraser', 'stamp'].includes(tool);
+    this.el.brushSection.hidden = !['brush', 'eraser', 'stamp'].includes(tool) && !isShape;
     this.el.fillSection.hidden = tool !== 'fill';
     this.el.brushPreviewLabel.hidden = isStamp;
 
@@ -5961,6 +5995,60 @@ class WarpaintApp {
     return decal;
   }
 
+  handleShapePointerDown(event) {
+    const tool = this.state.tool;
+    if (!['rect', 'ellipse', 'line'].includes(tool)) return false;
+    if (this.state.mode !== 'paint' || event.button !== 0) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    const hit = this.viewer?.getIntersection(event.clientX, event.clientY);
+    if (!hit?.point) {
+      this.toasts.error('没有命中模型表面，请单击可见部件');
+      return true;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 512, 512);
+    ctx.fillStyle = this.state.brush.color || '#d7b98d';
+    ctx.strokeStyle = this.state.brush.color || '#d7b98d';
+    ctx.lineWidth = 40;
+    ctx.lineCap = 'round';
+    if (tool === 'rect') {
+      ctx.fillRect(32, 96, 448, 320);
+    } else if (tool === 'ellipse') {
+      ctx.beginPath();
+      ctx.ellipse(256, 256, 224, 160, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(40, 256);
+      ctx.lineTo(472, 256);
+      ctx.stroke();
+    }
+    const label = tool === 'rect' ? '矩形' : tool === 'ellipse' ? '椭圆' : '直线';
+    this.placeDecalLayer({
+      asset: {
+        id: `shape-${Date.now()}`,
+        name: label,
+        src: canvas.toDataURL('image/png'),
+      },
+      image: canvas,
+      hit,
+      stamp: {
+        rotation: 0,
+        flipX: false,
+        flipY: false,
+        opacity: 100,
+        blend: 'source-over',
+      },
+    }).catch((error) => {
+      this.toasts.error(`图形放置失败：${error.message}`);
+    });
+    return true;
+  }
+
   async placeDecalLayer({ asset, image, hit, stamp }) {
     if (!this.state.modelData || !this.viewer?.mesh || this.state.decalPlacing) return;
     if (!hit?.point) {
@@ -7270,6 +7358,15 @@ class WarpaintApp {
           break;
         case 't':
           this.setTool('stamp');
+          break;
+        case 'r':
+          this.setTool('rect');
+          break;
+        case 'o':
+          this.setTool('ellipse');
+          break;
+        case 'l':
+          this.setTool('line');
           break;
         case 'v':
           this.setMode(this.state.mode === 'view' ? 'paint' : 'view');
