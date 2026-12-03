@@ -62,6 +62,10 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
     <button class="tool" data-tool="clone">仿制</button>
     <button class="tool" data-tool="text">文字</button>
     <button class="tool" data-tool="move">移动</button>
+    <button class="tool" data-tool="healing">修复</button>
+    <button class="tool" data-tool="history">历史</button>
+    <button class="tool" data-tool="pattern">图案</button>
+    <button class="tool" data-tool="pen">钢笔</button>
     <button class="tool" data-tool="marquee">选框</button>
     <button id="clearSel" style="width:100%;margin-bottom:8px">清除选区</button>
     <label>颜色</label>
@@ -161,6 +165,12 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
       const s = state.selection;
       ctx.save(); ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 1; ctx.setLineDash([6, 5]); ctx.strokeRect(s.x, s.y, s.w, s.h); ctx.restore();
     }
+    if (state.penPoints && state.penPoints.length) {
+      ctx.save(); ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 2; ctx.beginPath();
+      ctx.moveTo(state.penPoints[0].x, state.penPoints[0].y);
+      state.penPoints.slice(1).forEach(q => ctx.lineTo(q.x, q.y));
+      ctx.stroke(); ctx.restore();
+    }
   }
   function render() { composite(); renderLayers(); }
   function pushUndo() { const l = activeLayer(); if (!l) return; state.undo.push({ id: l.id, data: l.canvas.getContext('2d').getImageData(0, 0, l.canvas.width, l.canvas.height), mask: l.mask.getContext('2d').getImageData(0, 0, l.mask.width, l.mask.height) }); if (state.undo.length > 12) state.undo.shift(); }
@@ -256,6 +266,21 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
       c.drawImage(layer.canvas, state.cloneSource.x - p.x, state.cloneSource.y - p.y);
       c.restore(); render(); return;
     }
+    if (state.tool === 'history') {
+      if (!state.historySnapshot) { c.restore(); return; }
+      c.beginPath(); c.arc(p.x, p.y, radius, 0, Math.PI * 2); c.clip();
+      c.globalAlpha = Math.max(0.1, brush.flow); c.drawImage(state.historySnapshot, 0, 0); c.restore(); render(); return;
+    }
+    if (state.tool === 'pattern') {
+      c.beginPath(); c.arc(p.x, p.y, radius, 0, Math.PI * 2); c.clip();
+      if (!state.patternCanvas) { const pc = document.createElement('canvas'); pc.width = 24; pc.height = 24; const px = pc.getContext('2d'); px.fillStyle = brush.color; px.fillRect(0,0,24,24); px.fillStyle = '#1b1d18'; px.fillRect(0,0,12,12); px.fillRect(12,12,12,12); state.patternCanvas = pc; }
+      c.fillStyle = c.createPattern(state.patternCanvas, 'repeat'); c.fillRect(p.x - radius, p.y - radius, radius * 2, radius * 2); c.restore(); render(); return;
+    }
+    if (state.tool === 'healing') {
+      const src = state.cloneSource || { x: p.x + 30, y: p.y + 30 };
+      c.beginPath(); c.arc(p.x, p.y, radius, 0, Math.PI * 2); c.clip();
+      c.globalAlpha = Math.max(0.1, brush.flow); c.drawImage(layer.canvas, src.x - p.x, src.y - p.y); c.restore(); render(); return;
+    }
     if (state.tool === 'smudge') {
       c.beginPath(); c.arc(p.x, p.y, radius, 0, Math.PI * 2); c.clip();
       c.globalAlpha = Math.max(0.05, brush.flow * 0.5);
@@ -322,10 +347,20 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
       c.fillText(text, p.x, p.y); c.restore(); render(); return;
     }
     if (state.tool === 'clone' && e.altKey) { state.cloneSource = p; render(); return; }
+    if (state.tool === 'pen') {
+      state.penPoints = state.penPoints || []; state.penPoints.push(p); render();
+      if (e.detail >= 2 && state.penPoints.length > 2) {
+        const l = activeLayer(); pushUndo(); const c = l.canvas.getContext('2d'); c.save(); applyClip(c);
+        c.fillStyle = brush.color; c.beginPath(); c.moveTo(state.penPoints[0].x, state.penPoints[0].y);
+        state.penPoints.slice(1).forEach(q => c.lineTo(q.x, q.y)); c.closePath(); c.fill(); c.restore();
+        state.penPoints = []; render();
+      }
+      return;
+    }
     if (state.tool === 'marquee') { state.dragStart = p; state.selection = { x: p.x, y: p.y, w: 0, h: 0 }; render(); canvas.setPointerCapture(e.pointerId); return; }
     if (state.tool === 'fill') { pushUndo(); bucket(p); return; }
     if (state.tool === 'gradient') { gradientStart = p; state.last = p; canvas.setPointerCapture(e.pointerId); return; }
-    if (['smudge','dodge','burn','sponge','clone'].includes(state.tool)) { state.drawing = true; state.last = p; pushUndo(); specialAt(p); canvas.setPointerCapture(e.pointerId); return; }
+    if (['smudge','dodge','burn','sponge','clone','healing','history','pattern'].includes(state.tool)) { state.drawing = true; state.last = p; pushUndo(); specialAt(p); canvas.setPointerCapture(e.pointerId); return; }
     state.drawing = true; state.last = p; pushUndo(); dab((state.maskEditing ? activeLayer().mask : activeLayer().canvas).getContext('2d'), p); render(); canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -341,7 +376,7 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
     }
     if (state.tool === 'gradient' && gradientStart) { state.last = p; return; }
     if (!state.drawing) return;
-    if (['smudge','dodge','burn','sponge','clone'].includes(state.tool)) { specialAt(p); state.last = p; return; }
+    if (['smudge','dodge','burn','sponge','clone','healing','history','pattern'].includes(state.tool)) { specialAt(p); state.last = p; return; }
     strokeTo(p); render();
   });
   window.addEventListener('pointerup', (e) => {
@@ -357,7 +392,14 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
   $('alpha').oninput = (e) => { brush.alpha = +e.target.value / 100; $('alphaLabel').textContent = e.target.value; };
   $('spacing').oninput = (e) => { brush.spacing = +e.target.value / 100; $('spacingLabel').textContent = e.target.value; };
   $('flow').oninput = (e) => { brush.flow = +e.target.value / 100; $('flowLabel').textContent = e.target.value; };
-  document.querySelectorAll('.tool').forEach(btn => btn.onclick = () => { state.tool = btn.dataset.tool; document.querySelectorAll('.tool').forEach(b => b.classList.toggle('active', b === btn)); });
+  document.querySelectorAll('.tool').forEach(btn => btn.onclick = () => {
+    state.tool = btn.dataset.tool;
+    if (state.tool === 'history') {
+      const l = activeLayer();
+      if (l) { const c = document.createElement('canvas'); c.width = l.canvas.width; c.height = l.canvas.height; c.getContext('2d').drawImage(l.canvas, 0, 0); state.historySnapshot = c; }
+    }
+    document.querySelectorAll('.tool').forEach(b => b.classList.toggle('active', b === btn));
+  });
   $('applyAdjust').onclick = () => {
     const l = activeLayer(); if (!l) return; pushUndo();
     const tmp = document.createElement('canvas'); tmp.width = l.canvas.width; tmp.height = l.canvas.height; tmp.getContext('2d').drawImage(l.canvas, 0, 0);
