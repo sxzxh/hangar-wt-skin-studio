@@ -703,6 +703,8 @@ class WarpaintApp {
     this.bindPartPicking();
     this.bindUI();
     this.bindDecalPreview();
+    window.addEventListener('pointermove', (event) => this.updateShapeDrag(event));
+    window.addEventListener('pointerup', () => this.finishShapeDrag());
     this.bindFileControls();
     this.bindPartControls();
     this.bindKeyboard();
@@ -6026,26 +6028,30 @@ class WarpaintApp {
     return decal;
   }
 
-  buildShapeCanvas() {
+  buildShapeCanvas(width = 512, height = 512) {
     const type = this.state.shape?.type || 'rect';
+    const w = Math.max(8, Math.round(width));
+    const h = Math.max(8, Math.round(height));
     const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 512;
+    canvas.width = w;
+    canvas.height = h;
     const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, 512, 512);
+    ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = this.state.brush.color || '#d7b98d';
     ctx.strokeStyle = this.state.brush.color || '#d7b98d';
-    ctx.lineWidth = 40;
+    ctx.lineWidth = Math.max(2, Math.min(w, h) * 0.08);
     ctx.lineCap = 'round';
-    if (type === 'rect') ctx.fillRect(32, 96, 448, 320);
-    else if (type === 'ellipse') {
+    const pad = Math.max(1, Math.min(w, h) * 0.04);
+    if (type === 'rect') {
+      ctx.fillRect(pad, pad, w - pad * 2, h - pad * 2);
+    } else if (type === 'ellipse') {
       ctx.beginPath();
-      ctx.ellipse(256, 256, 224, 160, 0, 0, Math.PI * 2);
+      ctx.ellipse(w / 2, h / 2, w / 2 - pad, h / 2 - pad, 0, 0, Math.PI * 2);
       ctx.fill();
     } else {
       ctx.beginPath();
-      ctx.moveTo(40, 256);
-      ctx.lineTo(472, 256);
+      ctx.moveTo(pad, h / 2);
+      ctx.lineTo(w - pad, h / 2);
       ctx.stroke();
     }
     return {
@@ -6067,6 +6073,8 @@ class WarpaintApp {
 
   clearShapePreview() {
     this._shapePending = null;
+    if (this._shapeDrag?.canvas?.parentNode) this._shapeDrag.canvas.remove();
+    this._shapeDrag = null;
     if (this._shapePreviewEl?.parentNode) this._shapePreviewEl.remove();
     this._shapePreviewEl = null;
     if (this.el.shapeApplyBtn) this.el.shapeApplyBtn.disabled = true;
@@ -6084,27 +6092,81 @@ class WarpaintApp {
       this.toasts.error('没有命中模型表面，请单击可见部件');
       return true;
     }
-    const { canvas, label } = this.buildShapeCanvas();
     this.clearShapePreview();
+    const rect = this.el.stage.getBoundingClientRect();
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const preview = this.buildShapeCanvas(512, 512);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(preview.canvas, 0, 0, 512, 512);
+    canvas.style.cssText = `position:absolute;left:${event.clientX - rect.left}px;top:${event.clientY - rect.top}px;width:0px;height:0px;pointer-events:none;opacity:.55;outline:1px dashed #ffd27a;transform:translate(0,0);z-index:30;`;
+    this.el.stage.appendChild(canvas);
+    this._shapeDrag = {
+      startX: event.clientX,
+      startY: event.clientY,
+      startHit: hit,
+      rect,
+      canvas,
+      label: preview.label,
+    };
+    return true;
+  }
+
+  updateShapeDrag(event) {
+    const drag = this._shapeDrag;
+    if (!drag) return;
+    const left = Math.min(drag.startX, event.clientX) - drag.rect.left;
+    const top = Math.min(drag.startY, event.clientY) - drag.rect.top;
+    const width = Math.abs(event.clientX - drag.startX);
+    const height = Math.abs(event.clientY - drag.startY);
+    drag.canvas.style.left = `${left}px`;
+    drag.canvas.style.top = `${top}px`;
+    drag.canvas.style.width = `${width}px`;
+    drag.canvas.style.height = `${height}px`;
+    drag.width = width;
+    drag.height = height;
+  }
+
+  finishShapeDrag() {
+    const drag = this._shapeDrag;
+    if (!drag) return;
+    this._shapeDrag = null;
+    const width = Math.max(16, Math.round(drag.width || 120));
+    const height = Math.max(16, Math.round(drag.height || 120));
+    drag.canvas.remove();
+    const centerX = drag.startX + (drag.width || 120) / 2;
+    const centerY = drag.startY + (drag.height || 120) / 2;
+    const hit = this.viewer?.getIntersection(centerX, centerY) || drag.startHit;
+    if (!hit?.point) {
+      this.toasts.error('没有命中模型表面，请重新拖动');
+      return;
+    }
+    const canvasW = 512;
+    const canvasH = Math.max(16, Math.min(512, Math.round(512 * height / width)));
+    const { canvas, label } = this.buildShapeCanvas(canvasW, canvasH);
     this._shapePending = {
       hit,
       image: canvas,
       label,
-      clientX: event.clientX,
-      clientY: event.clientY,
+      screenSize: Math.max(width, height),
+      clientX: centerX,
+      clientY: centerY,
+      width,
+      height,
     };
     const img = document.createElement('img');
     img.src = canvas.toDataURL('image/png');
-    const size = Math.max(24, Math.round(this.state.brush.size));
-    img.style.cssText = `position:absolute;left:${event.clientX - this.el.stage.getBoundingClientRect().left}px;top:${event.clientY - this.el.stage.getBoundingClientRect().top}px;width:${size}px;height:${size}px;transform:translate(-50%,-50%);pointer-events:none;opacity:.62;outline:2px dashed #ffd27a;outline-offset:2px;z-index:30;`;
+    const left = centerX - drag.rect.left;
+    const top = centerY - drag.rect.top;
+    img.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:${width}px;height:${height}px;transform:translate(-50%,-50%);pointer-events:none;opacity:.62;outline:2px dashed #ffd27a;outline-offset:2px;z-index:30;`;
     this.el.stage.appendChild(img);
     this._shapePreviewEl = img;
     if (this.el.shapeApplyBtn) this.el.shapeApplyBtn.disabled = false;
     if (this.el.shapeCancelBtn) this.el.shapeCancelBtn.disabled = false;
     if (this.el.shapeHint) {
-      this.el.shapeHint.textContent = `已预览${label}，点击“贴到模型”确认，或重新单击调整位置。`;
+      this.el.shapeHint.textContent = `已预览${label} ${width}×${height}px，点击“贴到模型”确认。`;
     }
-    return true;
   }
 
   async applyShape() {
@@ -6126,6 +6188,7 @@ class WarpaintApp {
           flipY: false,
           opacity: 100,
           blend: 'source-over',
+          screenSize: pending.screenSize || this.state.brush.size,
         },
       });
       this.toasts.success(`${pending.label}已贴到模型`, 2200);
@@ -6167,8 +6230,12 @@ class WarpaintApp {
       const localRight = worldRight.transformDirection(inverseModel).normalize();
       const localUp = worldUp.transformDirection(inverseModel).normalize();
       const localNormal = worldNormal.transformDirection(inverseModel).normalize();
-      const screenSize = clamp(Math.round(this.state.brush.size), 1, 1000);
-      this.state.brush.size = screenSize;
+      const screenSize = clamp(
+        Math.round(stamp?.screenSize || this.state.brush.size),
+        1,
+        2000,
+      );
+      if (!stamp?.screenSize) this.state.brush.size = screenSize;
       const worldWidth = this.viewer.getWorldWidthForPixels(hit.point, screenSize);
       const worldScale = mesh.getWorldScale(new THREE.Vector3()).x || 1;
       const localWidth = worldWidth / Math.max(0.0001, worldScale);
