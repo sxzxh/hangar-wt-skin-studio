@@ -85,7 +85,7 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
   <section class="stage"><canvas id="canvas" width="1024" height="1024"></canvas></section>
   <aside>
     <h3>图层</h3>
-    <div class="row"><button id="addLayer">+ 图层</button><button id="dupLayer">复制</button><button id="delLayer">删除</button></div>
+    <div class="row"><button id="addLayer">+ 图层</button><button id="addAdjust">调整层</button><button id="dupLayer">复制</button><button id="delLayer">删除</button></div>
     <div id="layers"></div>
     <label>混合模式</label>
     <select id="blend">
@@ -110,6 +110,7 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
     <button id="applyTransform" style="width:100%;margin-bottom:8px">应用变换</button>
     <button id="maskBtn" style="width:100%;margin-top:10px">编辑蒙版</button>
     <div class="row" style="margin-top:8px"><button id="blurLayer">模糊</button><button id="sharpenLayer">锐化</button><button id="lightLayer">提亮</button></div>
+    <div class="row"><button id="grayLayer">灰度</button><button id="invertLayer">反相</button><button id="pixelLayer">像素化</button></div>
     <div class="hint">蒙版：画笔擦除隐藏，Alt 恢复；再次点击关闭蒙版编辑。</div>
   </aside>
 </main>
@@ -126,7 +127,11 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
     const mc = m.getContext('2d'); mc.fillStyle = '#fff'; mc.fillRect(0, 0, m.width, m.height);
     return { id: crypto.randomUUID?.() || String(Date.now() + Math.random()), name, canvas: c, mask: m, visible: true, opacity: 1, blend: 'source-over', maskEnabled: true };
   }
-  function layerById(id) { return state.layers.find(l => l.id === id); }
+  function newAdjustment() {
+    const m = document.createElement('canvas'); m.width = state.width; m.height = state.height; const mc = m.getContext('2d'); mc.fillStyle = '#fff'; mc.fillRect(0, 0, m.width, m.height);
+    return { id: crypto.randomUUID?.() || String(Date.now() + Math.random()), name: '调整层', type: 'adjustment', canvas: document.createElement('canvas'), mask: m, visible: true, opacity: 1, blend: 'source-over', maskEnabled: false, brightness: 100, contrast: 100 };
+  }
+function layerById(id) { return state.layers.find(l => l.id === id); }
   function activeLayer() { return layerById(state.active) || state.layers[0]; }
   function applyClip(c) {
     if (!state.selection) return;
@@ -154,6 +159,13 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
     const tmp = document.createElement('canvas'); tmp.width = canvas.width; tmp.height = canvas.height; const tc = tmp.getContext('2d');
     state.layers.forEach((layer) => {
       if (!layer.visible) return;
+      if (layer.type === 'adjustment') {
+        const snap = document.createElement('canvas'); snap.width = canvas.width; snap.height = canvas.height;
+        snap.getContext('2d').drawImage(canvas, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.save(); ctx.filter = `brightness(${(layer.brightness || 100) / 100}) contrast(${(layer.contrast || 100) / 100})`; ctx.drawImage(snap, 0, 0); ctx.restore();
+        return;
+      }
       tc.clearRect(0, 0, tmp.width, tmp.height);
       tc.globalCompositeOperation = 'source-over';
       tc.drawImage(layer.canvas, 0, 0);
@@ -310,6 +322,9 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
     if (mode === 'blur') c.filter = 'blur(4px)';
     if (mode === 'sharpen') c.filter = 'contrast(1.35) saturate(1.05)';
     if (mode === 'light') c.filter = 'brightness(1.12)';
+    if (mode === 'gray') c.filter = 'grayscale(1)';
+    if (mode === 'invert') c.filter = 'invert(1)';
+    if (mode === 'pixel') { c.imageSmoothingEnabled = false; c.drawImage(tmp, 0, 0, Math.max(1, l.canvas.width / 12), Math.max(1, l.canvas.height / 12)); c.drawImage(l.canvas, 0, 0, l.canvas.width, l.canvas.height); c.restore(); render(); return; }
     c.drawImage(tmp, 0, 0); c.filter = 'none'; c.restore(); render();
   }
   window.addEventListener('keydown', (e) => {
@@ -401,7 +416,9 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
     document.querySelectorAll('.tool').forEach(b => b.classList.toggle('active', b === btn));
   });
   $('applyAdjust').onclick = () => {
-    const l = activeLayer(); if (!l) return; pushUndo();
+    const l = activeLayer(); if (!l) return;
+    if (l.type === 'adjustment') { l.brightness = +$('brightness').value; l.contrast = +$('contrast').value; render(); return; }
+    pushUndo();
     const tmp = document.createElement('canvas'); tmp.width = l.canvas.width; tmp.height = l.canvas.height; tmp.getContext('2d').drawImage(l.canvas, 0, 0);
     const c = l.canvas.getContext('2d'); c.save(); applyClip(c); c.clearRect(0, 0, l.canvas.width, l.canvas.height);
     c.filter = `brightness(${$('brightness').value / 100}) contrast(${$('contrast').value / 100})`;
@@ -418,6 +435,10 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
     c.translate(l.canvas.width / 2, l.canvas.height / 2); c.rotate(angle); c.scale(scale, scale); c.drawImage(tmp, -l.canvas.width / 2, -l.canvas.height / 2); c.restore(); render();
   };
   $('clearSel').onclick = () => { state.selection = null; render(); };
+  $('grayLayer').onclick = () => applyFilter('gray');
+  $('invertLayer').onclick = () => applyFilter('invert');
+  $('pixelLayer').onclick = () => applyFilter('pixel');
+  $('addAdjust').onclick = () => { const l = newAdjustment(); state.layers.push(l); state.active = l.id; $('brightness').value = 100; $('contrast').value = 100; render(); };
   $('blurLayer').onclick = () => applyFilter('blur');
   $('sharpenLayer').onclick = () => applyFilter('sharpen');
   $('lightLayer').onclick = () => applyFilter('light');
