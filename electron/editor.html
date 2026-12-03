@@ -116,6 +116,10 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
     <button id="applyAdjust" style="width:100%;margin-bottom:8px">应用调整</button>
     <label>缩放 %</label>
     <input id="scaleInput" type="number" value="100" min="10" max="400" style="width:100%;background:#0f1211;border:1px solid #2b302d;color:#e8e2d4;padding:6px;border-radius:5px;margin-bottom:6px"/>
+    <label>水平斜切 °</label>
+    <input id="skewXInput" type="number" value="0" min="-80" max="80" style="width:100%;background:#0f1211;border:1px solid #2b302d;color:#e8e2d4;padding:6px;border-radius:5px;margin-bottom:6px"/>
+    <label>垂直斜切 °</label>
+    <input id="skewYInput" type="number" value="0" min="-80" max="80" style="width:100%;background:#0f1211;border:1px solid #2b302d;color:#e8e2d4;padding:6px;border-radius:5px;margin-bottom:6px"/>
     <label>旋转 °</label>
     <input id="rotateInput" type="number" value="0" min="-180" max="180" style="width:100%;background:#0f1211;border:1px solid #2b302d;color:#e8e2d4;padding:6px;border-radius:5px;margin-bottom:6px"/>
     <button id="applyTransform" style="width:100%;margin-bottom:8px">应用变换</button>
@@ -502,7 +506,7 @@ function layerById(id) { return state.layers.find(l => l.id === id); }
     const angle = ((+$('rotateInput').value || 0) * Math.PI) / 180;
     const tmp = document.createElement('canvas'); tmp.width = l.canvas.width; tmp.height = l.canvas.height; tmp.getContext('2d').drawImage(l.canvas, 0, 0);
     const c = l.canvas.getContext('2d'); c.save(); applyClip(c); c.clearRect(0, 0, l.canvas.width, l.canvas.height);
-    c.translate(l.canvas.width / 2, l.canvas.height / 2); c.rotate(angle); c.scale(scale, scale); c.drawImage(tmp, -l.canvas.width / 2, -l.canvas.height / 2); c.restore(); render();
+    const sx = Math.tan(((+$('skewXInput').value || 0) * Math.PI) / 180); const sy = Math.tan(((+$('skewYInput').value || 0) * Math.PI) / 180); c.translate(l.canvas.width / 2, l.canvas.height / 2); c.rotate(angle); c.scale(scale, scale); c.transform(1, sy, sx, 1, 0, 0); c.drawImage(tmp, -l.canvas.width / 2, -l.canvas.height / 2); c.restore(); render();
   };
   $('clearSel').onclick = () => { state.selection = null; render(); };
   $('grayLayer').onclick = () => applyFilter('gray');
