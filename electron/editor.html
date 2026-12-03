@@ -61,6 +61,7 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
     <button class="tool" data-tool="sponge">海绵</button>
     <button class="tool" data-tool="clone">仿制</button>
     <button class="tool" data-tool="text">文字</button>
+    <button class="tool" data-tool="move">移动</button>
     <button class="tool" data-tool="marquee">选框</button>
     <button id="clearSel" style="width:100%;margin-bottom:8px">清除选区</button>
     <label>颜色</label>
@@ -93,6 +94,16 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
     </select>
     <label>不透明度 <span id="opacityLabel">100</span>%</label>
     <input type="range" id="opacity" min="0" max="100" value="100"/>
+    <label>亮度 <span id="brightLabel">100</span>%</label>
+    <input type="range" id="brightness" min="20" max="200" value="100"/>
+    <label>对比度 <span id="contrastLabel">100</span>%</label>
+    <input type="range" id="contrast" min="20" max="200" value="100"/>
+    <button id="applyAdjust" style="width:100%;margin-bottom:8px">应用调整</button>
+    <label>缩放 %</label>
+    <input id="scaleInput" type="number" value="100" min="10" max="400" style="width:100%;background:#0f1211;border:1px solid #2b302d;color:#e8e2d4;padding:6px;border-radius:5px;margin-bottom:6px"/>
+    <label>旋转 °</label>
+    <input id="rotateInput" type="number" value="0" min="-180" max="180" style="width:100%;background:#0f1211;border:1px solid #2b302d;color:#e8e2d4;padding:6px;border-radius:5px;margin-bottom:6px"/>
+    <button id="applyTransform" style="width:100%;margin-bottom:8px">应用变换</button>
     <button id="maskBtn" style="width:100%;margin-top:10px">编辑蒙版</button>
     <div class="row" style="margin-top:8px"><button id="blurLayer">模糊</button><button id="sharpenLayer">锐化</button><button id="lightLayer">提亮</button></div>
     <div class="hint">蒙版：画笔擦除隐藏，Alt 恢复；再次点击关闭蒙版编辑。</div>
@@ -298,6 +309,11 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
   canvas.addEventListener('pointerdown', (e) => {
     if (!activeLayer()) return;
     brush.alt = e.altKey; const p = point(e);
+    if (state.tool === 'move') {
+      const l = activeLayer(); if (!l) return; pushUndo();
+      state.moving = { start: p, snapshot: (() => { const c = document.createElement('canvas'); c.width = l.canvas.width; c.height = l.canvas.height; c.getContext('2d').drawImage(l.canvas, 0, 0); return c; })() };
+      canvas.setPointerCapture(e.pointerId); return;
+    }
     if (state.tool === 'picker') { pickColor(p); return; }
     if (state.tool === 'text') {
       const text = prompt('输入文字'); if (!text) return;
@@ -314,6 +330,12 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
   });
   canvas.addEventListener('pointermove', (e) => {
     const p = point(e);
+    if (state.tool === 'move' && state.moving) {
+      const l = activeLayer(); if (!l) return;
+      const dx = p.x - state.moving.start.x, dy = p.y - state.moving.start.y;
+      const c = l.canvas.getContext('2d'); c.clearRect(0, 0, l.canvas.width, l.canvas.height);
+      c.drawImage(state.moving.snapshot, dx, dy); render(); return;
+    }
     if (state.tool === 'marquee' && state.dragStart) {
       state.selection = { x: Math.min(state.dragStart.x, p.x), y: Math.min(state.dragStart.y, p.y), w: Math.abs(p.x - state.dragStart.x), h: Math.abs(p.y - state.dragStart.y) }; render(); return;
     }
@@ -325,6 +347,7 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
   window.addEventListener('pointerup', (e) => {
     if (state.tool === 'gradient' && gradientStart) gradientDraw(point(e));
     if (state.tool === 'marquee') state.dragStart = null;
+    if (state.tool === 'move') state.moving = null;
     state.drawing = false;
   });
 
@@ -335,6 +358,23 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
   $('spacing').oninput = (e) => { brush.spacing = +e.target.value / 100; $('spacingLabel').textContent = e.target.value; };
   $('flow').oninput = (e) => { brush.flow = +e.target.value / 100; $('flowLabel').textContent = e.target.value; };
   document.querySelectorAll('.tool').forEach(btn => btn.onclick = () => { state.tool = btn.dataset.tool; document.querySelectorAll('.tool').forEach(b => b.classList.toggle('active', b === btn)); });
+  $('applyAdjust').onclick = () => {
+    const l = activeLayer(); if (!l) return; pushUndo();
+    const tmp = document.createElement('canvas'); tmp.width = l.canvas.width; tmp.height = l.canvas.height; tmp.getContext('2d').drawImage(l.canvas, 0, 0);
+    const c = l.canvas.getContext('2d'); c.save(); applyClip(c); c.clearRect(0, 0, l.canvas.width, l.canvas.height);
+    c.filter = `brightness(${$('brightness').value / 100}) contrast(${$('contrast').value / 100})`;
+    c.drawImage(tmp, 0, 0); c.filter = 'none'; c.restore(); render();
+  };
+  $('brightness').oninput = (e) => { $('brightLabel').textContent = e.target.value; };
+  $('contrast').oninput = (e) => { $('contrastLabel').textContent = e.target.value; };
+  $('applyTransform').onclick = () => {
+    const l = activeLayer(); if (!l) return; pushUndo();
+    const scale = Math.max(0.1, (+$('scaleInput').value || 100) / 100);
+    const angle = ((+$('rotateInput').value || 0) * Math.PI) / 180;
+    const tmp = document.createElement('canvas'); tmp.width = l.canvas.width; tmp.height = l.canvas.height; tmp.getContext('2d').drawImage(l.canvas, 0, 0);
+    const c = l.canvas.getContext('2d'); c.save(); applyClip(c); c.clearRect(0, 0, l.canvas.width, l.canvas.height);
+    c.translate(l.canvas.width / 2, l.canvas.height / 2); c.rotate(angle); c.scale(scale, scale); c.drawImage(tmp, -l.canvas.width / 2, -l.canvas.height / 2); c.restore(); render();
+  };
   $('clearSel').onclick = () => { state.selection = null; render(); };
   $('blurLayer').onclick = () => applyFilter('blur');
   $('sharpenLayer').onclick = () => applyFilter('sharpen');

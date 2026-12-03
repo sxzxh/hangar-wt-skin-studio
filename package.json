@@ -1,6 +1,6 @@
 {
   "name": "warpaint-studio",
-  "version": "1.5.5",
+  "version": "1.5.6",
   "private": true,
   "type": "module",
   "description": "HANGAR · 战雷涂装工坊 — 本地 3D 模型涂装绘制工作台",
