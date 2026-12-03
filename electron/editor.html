@@ -109,6 +109,16 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
       <option value="overlay">叠加</option>
       <option value="lighten">变亮</option>
       <option value="darken">变暗</option>
+      <option value="color-dodge">颜色减淡</option>
+      <option value="color-burn">颜色加深</option>
+      <option value="hard-light">强光</option>
+      <option value="soft-light">柔光</option>
+      <option value="difference">差值</option>
+      <option value="exclusion">排除</option>
+      <option value="hue">色相</option>
+      <option value="saturation">饱和度</option>
+      <option value="color">颜色</option>
+      <option value="luminosity">明度</option>
     </select>
     <label>不透明度 <span id="opacityLabel">100</span>%</label>
     <input type="range" id="opacity" min="0" max="100" value="100"/>
@@ -365,14 +375,26 @@ function layerById(id) { return state.layers.find(l => l.id === id); }
     const tc = tmp.getContext('2d'); tc.drawImage(l.canvas, 0, 0);
     const c = l.canvas.getContext('2d'); c.save(); applyClip(c); c.clearRect(0, 0, l.canvas.width, l.canvas.height);
     if (mode === 'blur') c.filter = 'blur(4px)';
-    if (mode === 'sharpen') c.filter = 'contrast(1.35) saturate(1.05)';
+    if (mode === 'sharpen') {
+      const img = c.getImageData(0, 0, l.canvas.width, l.canvas.height); const src = new Uint8ClampedArray(img.data); const d = img.data; const w = img.width;
+      const k = [0,-1,0,-1,5,-1,0,-1,0];
+      for (let y = 1; y < img.height - 1; y++) for (let x = 1; x < w - 1; x++) {
+        const i = (y * w + x) * 4;
+        for (let ch = 0; ch < 3; ch++) {
+          let v = 0; let n = 0;
+          for (let ky = -1; ky <= 1; ky++) for (let kx = -1; kx <= 1; kx++) { v += src[((y+ky)*w + (x+kx))*4 + ch] * k[n++]; }
+          d[i+ch] = Math.max(0, Math.min(255, v));
+        }
+      }
+      c.putImageData(img, 0, 0); c.restore(); render(); return;
+    }
     if (mode === 'light') c.filter = 'brightness(1.12)';
     if (mode === 'gray') c.filter = 'grayscale(1)';
     if (mode === 'invert') c.filter = 'invert(1)';
     if (mode === 'posterize' || mode === 'threshold') {
       const img = c.getImageData(0, 0, l.canvas.width, l.canvas.height); const d = img.data;
       for (let i = 0; i < d.length; i += 4) {
-        if (mode === 'posterize') { d[i] = Math.round(d[i] / 51) * 51; d[i+1] = Math.round(d[i+1] / 51) * 51; d[i+2] = Math.round(d[i+2] / 51) * 51; }
+        if (mode === 'posterize') { d[i] = Math.round(d[i] / 85) * 85; d[i+1] = Math.round(d[i+1] / 85) * 85; d[i+2] = Math.round(d[i+2] / 85) * 85; }
         else { const v = (d[i] + d[i+1] + d[i+2]) / 3 > 128 ? 255 : 0; d[i] = d[i+1] = d[i+2] = v; }
       }
       c.putImageData(img, 0, 0); c.restore(); render(); return;
