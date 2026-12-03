@@ -37,6 +37,7 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
 .layer .eye{font-size:12px;opacity:.8}
 .hint{font-size:10px;color:var(--muted);line-height:1.5;margin-top:8px}
 .modal[hidden]{display:none}.modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:100}.modal-box{background:#171b18;border:1px solid #3a3f3a;padding:16px;border-radius:10px;width:320px}.modal-box h3{margin:0 0 10px;color:#d6a34b;font-size:13px}.modal-box input{width:100%;padding:8px;background:#0f1211;border:1px solid #2b302d;color:#e8e2d4;border-radius:6px;margin-bottom:10px}.modal-box .row{display:flex;gap:8px}.modal-box button{flex:1}
+.history-list{max-height:110px;overflow:auto;border-top:1px solid #2b302d;margin:6px 0 2px;padding-top:6px}.history-list button{display:block;width:100%;text-align:left;font-size:10px;padding:4px 6px;margin-bottom:2px;background:#101312;border-color:#242824}
 </style>
 </head>
 <body>
@@ -88,6 +89,7 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
     <h3>图层</h3>
     <div class="row"><button id="addLayer">+ 图层</button><button id="addAdjust">调整层</button><button id="dupLayer">复制</button><button id="delLayer">删除</button></div>
     <div id="layers"></div>
+    <div id="historyList" class="history-list"></div>
     <label>混合模式</label>
     <select id="blend">
       <option value="source-over">正常</option>
@@ -111,7 +113,7 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
     <button id="applyTransform" style="width:100%;margin-bottom:8px">应用变换</button>
     <button id="maskBtn" style="width:100%;margin-top:10px">编辑蒙版</button>
     <div class="row" style="margin-top:8px"><button id="blurLayer">模糊</button><button id="sharpenLayer">锐化</button><button id="lightLayer">提亮</button></div>
-    <div class="row"><button id="grayLayer">灰度</button><button id="invertLayer">反相</button><button id="pixelLayer">像素化</button></div>
+    <div class="row"><button id="grayLayer">灰度</button><button id="invertLayer">反相</button><button id="pixelLayer">像素化</button><button id="noiseLayer">噪点</button></div>
     <div class="hint">蒙版：画笔擦除隐藏，Alt 恢复；再次点击关闭蒙版编辑。</div>
   </aside>
 </main>
@@ -119,7 +121,7 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
 (() => {
   const $ = (id) => document.getElementById(id);
   const canvas = $('canvas'), ctx = canvas.getContext('2d');
-  const state = { width: 1024, height: 1024, layers: [], active: null, tool: 'brush', maskEditing: false, drawing: false, last: null, undo: [], selection: null, dragStart: null };
+  const state = { width: 1024, height: 1024, layers: [], active: null, tool: 'brush', maskEditing: false, drawing: false, last: null, undo: [], history: [], selection: null, dragStart: null };
   let brush = { color: '#d7b98d', size: 48, hardness: 0.8, alpha: 1, spacing: 0.15, flow: 1, alt: false };
 
   function newLayer(name = '图层') {
@@ -192,8 +194,17 @@ function layerById(id) { return state.layers.find(l => l.id === id); }
     }
   }
   function render() { composite(); renderLayers(); }
-  function pushUndo() { const l = activeLayer(); if (!l) return; state.undo.push({ id: l.id, data: l.canvas.getContext('2d').getImageData(0, 0, l.canvas.width, l.canvas.height), mask: l.mask.getContext('2d').getImageData(0, 0, l.mask.width, l.mask.height) }); if (state.undo.length > 12) state.undo.shift(); }
-  function undo() { const u = state.undo.pop(); if (!u) return; const l = layerById(u.id); if (!l) return; l.canvas.getContext('2d').putImageData(u.data, 0, 0); l.mask.getContext('2d').putImageData(u.mask, 0, 0); render(); }
+  function pushUndo() { const l = activeLayer(); if (!l) return; const entry = { id: l.id, data: l.canvas.getContext('2d').getImageData(0, 0, l.canvas.width, l.canvas.height), mask: l.mask.getContext('2d').getImageData(0, 0, l.mask.width, l.mask.height) }; state.undo.push(entry); if (state.undo.length > 20) state.undo.shift(); state.history.push({ label: '操作 ' + (state.history.length + 1), entry }); renderHistory(); }
+  function renderHistory() {
+    const list = document.getElementById('historyList'); if (!list) return;
+    list.innerHTML = '';
+    state.history.slice().reverse().forEach((item, index) => {
+      const b = document.createElement('button'); b.textContent = item.label;
+      b.onclick = () => { const l = layerById(item.entry.id); if (!l) return; l.canvas.getContext('2d').putImageData(item.entry.data, 0, 0); l.mask.getContext('2d').putImageData(item.entry.mask, 0, 0); render(); };
+      list.appendChild(b);
+    });
+  }
+  function undo() { const u = state.undo.pop(); if (!u) return; state.history.pop(); renderHistory(); const l = layerById(u.id); if (!l) return; l.canvas.getContext('2d').putImageData(u.data, 0, 0); l.mask.getContext('2d').putImageData(u.mask, 0, 0); render(); }
   function point(e) { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * canvas.width, y: (e.clientY - r.top) / r.height * canvas.height }; }
   function hexToRgba(hex) { const h = hex.replace('#', ''); const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 1]; }
 
@@ -331,6 +342,11 @@ function layerById(id) { return state.layers.find(l => l.id === id); }
     if (mode === 'light') c.filter = 'brightness(1.12)';
     if (mode === 'gray') c.filter = 'grayscale(1)';
     if (mode === 'invert') c.filter = 'invert(1)';
+    if (mode === 'noise') {
+      const img = c.getImageData(0, 0, l.canvas.width, l.canvas.height); const d = img.data;
+      for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - 0.5) * 40; d[i] += n; d[i+1] += n; d[i+2] += n; }
+      c.putImageData(img, 0, 0); c.restore(); render(); return;
+    }
     if (mode === 'pixel') { c.imageSmoothingEnabled = false; c.drawImage(tmp, 0, 0, Math.max(1, l.canvas.width / 12), Math.max(1, l.canvas.height / 12)); c.drawImage(l.canvas, 0, 0, l.canvas.width, l.canvas.height); c.restore(); render(); return; }
     c.drawImage(tmp, 0, 0); c.filter = 'none'; c.restore(); render();
   }
@@ -462,6 +478,7 @@ function layerById(id) { return state.layers.find(l => l.id === id); }
   $('grayLayer').onclick = () => applyFilter('gray');
   $('invertLayer').onclick = () => applyFilter('invert');
   $('pixelLayer').onclick = () => applyFilter('pixel');
+  $('noiseLayer').onclick = () => applyFilter('noise');
   $('addAdjust').onclick = () => { const l = newAdjustment(); state.layers.push(l); state.active = l.id; $('brightness').value = 100; $('contrast').value = 100; render(); };
   $('blurLayer').onclick = () => applyFilter('blur');
   $('sharpenLayer').onclick = () => applyFilter('sharpen');
