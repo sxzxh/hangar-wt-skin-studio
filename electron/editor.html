@@ -79,7 +79,10 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
     <button class="tool" data-tool="history">历史</button>
     <button class="tool" data-tool="pattern">图案</button>
     <button class="tool" data-tool="pen">钢笔</button>
-    <button class="tool" data-tool="marquee">选框</button>
+    <button class="tool" data-tool="marquee">矩形选框</button>
+    <button class="tool" data-tool="lasso">套索</button>
+    <button class="tool" data-tool="wand">魔棒</button>
+    <button id="invertSel" style="width:100%;margin-bottom:8px">反选</button>
     <button id="clearSel" style="width:100%;margin-bottom:8px">清除选区</button>
     <label>颜色</label>
     <input type="color" id="color" value="#d7b98d"/>
@@ -157,7 +160,7 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
 (() => {
   const $ = (id) => document.getElementById(id);
   const canvas = $('canvas'), ctx = canvas.getContext('2d');
-  const state = { width: 1024, height: 1024, layers: [], active: null, tool: 'brush', maskEditing: false, drawing: false, last: null, undo: [], history: [], selection: null, dragStart: null };
+  const state = { width: 1024, height: 1024, layers: [], active: null, tool: 'brush', maskEditing: false, drawing: false, last: null, undo: [], history: [], selection: null, selectionPath: null, invertSelection: false, lassoPoints: null, dragStart: null };
   let brush = { color: '#d7b98d', size: 48, hardness: 0.8, alpha: 1, spacing: 0.15, flow: 1, alt: false };
 
   function newLayer(name = '图层') {
@@ -173,9 +176,14 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
 function layerById(id) { return state.layers.find(l => l.id === id); }
   function activeLayer() { return layerById(state.active) || state.layers[0]; }
   function applyClip(c) {
-    if (!state.selection) return;
-    const s = state.selection;
-    c.beginPath(); c.rect(s.x, s.y, s.w, s.h); c.clip();
+    if (!state.selectionPath && !state.invertSelection) return;
+    if (state.invertSelection) {
+      const full = new Path2D(); full.rect(0, 0, canvas.width, canvas.height);
+      if (state.selectionPath) { full.addPath(state.selectionPath); }
+      c.clip(full, 'evenodd');
+    } else if (state.selectionPath) {
+      c.clip(state.selectionPath);
+    }
   }
   function renderLayers() {
     const list = $('layers'); list.innerHTML = '';
@@ -218,9 +226,8 @@ function layerById(id) { return state.layers.find(l => l.id === id); }
       ctx.globalAlpha = layer.opacity; ctx.globalCompositeOperation = layer.blend; ctx.drawImage(tmp, 0, 0);
     });
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    if (state.selection) {
-      const s = state.selection;
-      ctx.save(); ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 1; ctx.setLineDash([6, 5]); ctx.strokeRect(s.x, s.y, s.w, s.h); ctx.restore();
+    if (state.selectionPath) {
+      ctx.save(); ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 1; ctx.setLineDash([6, 5]); ctx.stroke(state.selectionPath); ctx.restore();
     }
     if (state.penPoints && state.penPoints.length) {
       ctx.save(); ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 2; ctx.beginPath();
@@ -425,7 +432,7 @@ function layerById(id) { return state.layers.find(l => l.id === id); }
     if ((e.ctrlKey || e.metaKey) && k === 'd') { e.preventDefault(); state.selection = null; render(); return; }
     if (k === '[') { brush.size = Math.max(1, Math.round(brush.size * 0.85)); $('size').value = brush.size; $('sizeLabel').textContent = brush.size; return; }
     if (k === ']') { brush.size = Math.min(400, Math.round(brush.size * 1.18)); $('size').value = brush.size; $('sizeLabel').textContent = brush.size; return; }
-    const map = { b: 'brush', e: 'eraser', g: 'gradient', i: 'picker', m: 'marquee', s: 'clone', t: 'text', u: 'fill' };
+    const map = { b: 'brush', e: 'eraser', g: 'gradient', i: 'picker', m: 'marquee', l: 'lasso', w: 'wand', s: 'clone', t: 'text', u: 'fill' };
     if (map[k]) { state.tool = map[k]; document.querySelectorAll('.tool').forEach(b => b.classList.toggle('active', b.dataset.tool === state.tool)); e.preventDefault(); return; }
     if (k === 'o') {
       const cycle = ['dodge', 'burn', 'sponge'];
@@ -477,7 +484,25 @@ function layerById(id) { return state.layers.find(l => l.id === id); }
       }
       return;
     }
-    if (state.tool === 'marquee') { state.dragStart = p; state.selection = { x: p.x, y: p.y, w: 0, h: 0 }; render(); canvas.setPointerCapture(e.pointerId); return; }
+    if (state.tool === 'marquee') { state.dragStart = p; const path = new Path2D(); path.rect(p.x, p.y, 0, 0); state.selectionPath = path; state.invertSelection = false; render(); canvas.setPointerCapture(e.pointerId); return; }
+    if (state.tool === 'lasso') { state.lassoPoints = [p]; state.invertSelection = false; render(); canvas.setPointerCapture(e.pointerId); return; }
+    if (state.tool === 'wand') {
+      const l = activeLayer(); if (!l) return; composite();
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const x0 = Math.floor(p.x), y0 = Math.floor(p.y); if (x0 < 0 || y0 < 0 || x0 >= canvas.width || y0 >= canvas.height) return;
+      const idx = (y0 * canvas.width + x0) * 4; const target = [img[idx], img[idx+1], img[idx+2], img[idx+3]];
+      const seen = new Uint8Array(canvas.width * canvas.height); const stack = [[x0,y0]]; const rows = new Map();
+      while (stack.length) {
+        const [x,y] = stack.pop(); if (x < 0 || y < 0 || x >= canvas.width || y >= canvas.height) continue;
+        const k = y * canvas.width + x; if (seen[k]) continue; seen[k] = 1;
+        const i = k * 4; if (Math.abs(img[i]-target[0]) + Math.abs(img[i+1]-target[1]) + Math.abs(img[i+2]-target[2]) + Math.abs(img[i+3]-target[3]) > 60) continue;
+        if (!rows.has(y)) rows.set(y, []); rows.get(y).push(x);
+        stack.push([x+1,y],[x-1,y],[x,y+1],[x,y-1]);
+      }
+      const path = new Path2D();
+      rows.forEach((xs, y) => { xs.sort((a,b)=>a-b); let start=xs[0], prev=xs[0]; for (let i=1;i<xs.length;i++){ if (xs[i]!==prev+1){ path.rect(start,y,prev-start+1,1); start=xs[i]; } prev=xs[i]; } path.rect(start,y,prev-start+1,1); });
+      state.selectionPath = path; state.invertSelection = false; render(); return;
+    }
     if (state.tool === 'fill') { pushUndo(); bucket(p); return; }
     if (state.tool === 'gradient') { gradientStart = p; state.last = p; canvas.setPointerCapture(e.pointerId); return; }
     if (['smudge','dodge','burn','sponge','clone','healing','history','pattern'].includes(state.tool)) { state.drawing = true; state.last = p; pushUndo(); specialAt(p); canvas.setPointerCapture(e.pointerId); return; }
@@ -493,8 +518,10 @@ function layerById(id) { return state.layers.find(l => l.id === id); }
       c.drawImage(state.moving.snapshot, dx, dy); render(); return;
     }
     if (state.tool === 'marquee' && state.dragStart) {
-      state.selection = { x: Math.min(state.dragStart.x, p.x), y: Math.min(state.dragStart.y, p.y), w: Math.abs(p.x - state.dragStart.x), h: Math.abs(p.y - state.dragStart.y) }; render(); return;
+      const path = new Path2D(); path.rect(Math.min(state.dragStart.x,p.x), Math.min(state.dragStart.y,p.y), Math.abs(p.x-state.dragStart.x), Math.abs(p.y-state.dragStart.y));
+      state.selectionPath = path; render(); return;
     }
+    if (state.tool === 'lasso' && state.lassoPoints) { state.lassoPoints.push(p); const path = new Path2D(); path.moveTo(state.lassoPoints[0].x,state.lassoPoints[0].y); state.lassoPoints.slice(1).forEach(q=>path.lineTo(q.x,q.y)); state.selectionPath = path; render(); return; }
     if (state.tool === 'gradient' && gradientStart) { state.last = p; return; }
     if (!state.drawing) return;
     if (['smudge','dodge','burn','sponge','clone','healing','history','pattern'].includes(state.tool)) { specialAt(p); state.last = p; return; }
@@ -503,6 +530,7 @@ function layerById(id) { return state.layers.find(l => l.id === id); }
   window.addEventListener('pointerup', (e) => {
     if (state.tool === 'gradient' && gradientStart) gradientDraw(point(e));
     if (state.tool === 'marquee') state.dragStart = null;
+    if (state.tool === 'lasso' && state.lassoPoints) { if (state.lassoPoints.length > 2) { const path = new Path2D(); path.moveTo(state.lassoPoints[0].x,state.lassoPoints[0].y); state.lassoPoints.slice(1).forEach(q=>path.lineTo(q.x,q.y)); path.closePath(); state.selectionPath = path; } else { state.selectionPath = null; } state.lassoPoints = null; render(); }
     if (state.tool === 'move') state.moving = null;
     state.drawing = false;
   });
@@ -564,7 +592,8 @@ function layerById(id) { return state.layers.find(l => l.id === id); }
     const c = l.canvas.getContext('2d'); c.save(); applyClip(c); c.clearRect(0, 0, l.canvas.width, l.canvas.height);
     const sx = Math.tan(((+$('skewXInput').value || 0) * Math.PI) / 180); const sy = Math.tan(((+$('skewYInput').value || 0) * Math.PI) / 180); c.translate(l.canvas.width / 2, l.canvas.height / 2); c.rotate(angle); c.scale(scale, scale); c.transform(1, sy, sx, 1, 0, 0); c.drawImage(tmp, -l.canvas.width / 2, -l.canvas.height / 2); c.restore(); render();
   };
-  $('clearSel').onclick = () => { state.selection = null; render(); };
+  $('clearSel').onclick = () => { state.selectionPath = null; state.invertSelection = false; render(); };
+  $('invertSel').onclick = () => { state.invertSelection = !state.invertSelection; render(); };
   $('grayLayer').onclick = () => applyFilter('gray');
   $('invertLayer').onclick = () => applyFilter('invert');
   $('pixelLayer').onclick = () => applyFilter('pixel');
