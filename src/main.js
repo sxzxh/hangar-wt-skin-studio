@@ -74,6 +74,16 @@ const TOOL_META = {
     readoutTool: '圆头画笔',
     hint: '左键绘制 · 右键旋转视角 · 中键平移 · 滚轮缩放',
   },
+  shape: {
+    icon: 'box',
+    key: 'R',
+    kicker: 'SHAPE TOOL / R',
+    title: '图形工具',
+    description: '矩形、椭圆、直线：单击预览，确认后贴到模型。',
+    readoutKicker: 'SHAPE ACTIVE',
+    readoutTool: '图形工具',
+    hint: '单击模型生成预览 · 右侧选择图形 · 确认后贴到模型',
+  },
   rect: {
     icon: 'box',
     key: 'R',
@@ -189,6 +199,9 @@ function defaultSettings() {
       flipY: false,
       mode: 'etch',
       brushSize: 48,
+    },
+    shape: {
+      type: 'rect',
     },
     fill: {
       tolerance: 36,
@@ -398,6 +411,10 @@ const IDS = {
   decalResolution: 'decalResolution',
   decalAutoBake: 'decalAutoBake',
   brushSection: 'brushSection',
+  shapeSection: 'shapeSection',
+  shapeApplyBtn: 'shapeApplyBtn',
+  shapeCancelBtn: 'shapeCancelBtn',
+  shapeHint: 'shapeHint',
   brushPreviewRing: 'brushPreviewRing',
   brushPreviewLabel: 'brushPreviewLabel',
   brushPresetName: 'brushPresetName',
@@ -597,6 +614,7 @@ class WarpaintApp {
       exporting: false,
       brush: { ...this.storageSettings.brush },
       stamp: { ...this.storageSettings.stamp },
+      shape: { type: 'rect' },
       fill: { ...this.storageSettings.fill },
       color: this.storageSettings.brush.color,
       textureSize: 4096,
@@ -947,6 +965,13 @@ class WarpaintApp {
         this.setPanel(panelButton.dataset.panel);
       }
     });
+    $$('.shape-btn').forEach((button) => {
+      button.addEventListener('click', () => {
+        this.setShapeType(button.dataset.shapeType || 'rect');
+      });
+    });
+    this.el.shapeApplyBtn?.addEventListener('click', () => this.applyShape());
+    this.el.shapeCancelBtn?.addEventListener('click', () => this.clearShapePreview());
     this.el.fitViewTool?.addEventListener('click', () => {
       this.viewer?.frameModel(undefined, { animate: true });
     });
@@ -4375,6 +4400,7 @@ class WarpaintApp {
 
   setTool(tool) {
     if (!TOOL_META[tool]) return;
+    if (tool !== 'shape') this.clearShapePreview();
     if (tool !== 'stamp') {
       this.cancelEtchSession();
       this.clearEtchStencil();
@@ -4450,12 +4476,17 @@ class WarpaintApp {
           : '贴花尺寸'
         : '笔刷大小';
     }
-    const isShape = ['rect', 'ellipse', 'line'].includes(tool);
+    const isShape = tool === 'shape';
     const showColor =
       (['brush', 'fill', 'picker', 'stamp'].includes(tool) || isShape) && !isStamp;
     this.el.colorSection.hidden = !showColor;
     this.el.stampSection.hidden = !isStamp;
+    this.el.shapeSection.hidden = !isShape;
     this.el.brushSection.hidden = !['brush', 'eraser', 'stamp'].includes(tool) && !isShape;
+    if (this.el.shapeApplyBtn) {
+      this.el.shapeApplyBtn.disabled = !this._shapePending;
+      this.el.shapeCancelBtn.disabled = !this._shapePending;
+    }
     this.el.fillSection.hidden = tool !== 'fill';
     this.el.brushPreviewLabel.hidden = isStamp;
 
@@ -5995,17 +6026,8 @@ class WarpaintApp {
     return decal;
   }
 
-  handleShapePointerDown(event) {
-    const tool = this.state.tool;
-    if (!['rect', 'ellipse', 'line'].includes(tool)) return false;
-    if (this.state.mode !== 'paint' || event.button !== 0) return false;
-    event.preventDefault();
-    event.stopPropagation();
-    const hit = this.viewer?.getIntersection(event.clientX, event.clientY);
-    if (!hit?.point) {
-      this.toasts.error('没有命中模型表面，请单击可见部件');
-      return true;
-    }
+  buildShapeCanvas() {
+    const type = this.state.shape?.type || 'rect';
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 512;
@@ -6015,9 +6037,8 @@ class WarpaintApp {
     ctx.strokeStyle = this.state.brush.color || '#d7b98d';
     ctx.lineWidth = 40;
     ctx.lineCap = 'round';
-    if (tool === 'rect') {
-      ctx.fillRect(32, 96, 448, 320);
-    } else if (tool === 'ellipse') {
+    if (type === 'rect') ctx.fillRect(32, 96, 448, 320);
+    else if (type === 'ellipse') {
       ctx.beginPath();
       ctx.ellipse(256, 256, 224, 160, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -6027,26 +6048,90 @@ class WarpaintApp {
       ctx.lineTo(472, 256);
       ctx.stroke();
     }
-    const label = tool === 'rect' ? '矩形' : tool === 'ellipse' ? '椭圆' : '直线';
-    this.placeDecalLayer({
-      asset: {
-        id: `shape-${Date.now()}`,
-        name: label,
-        src: canvas.toDataURL('image/png'),
-      },
-      image: canvas,
+    return {
+      canvas,
+      label: type === 'rect' ? '矩形' : type === 'ellipse' ? '椭圆' : '直线',
+    };
+  }
+
+  setShapeType(type) {
+    this.state.shape.type = ['rect', 'ellipse', 'line'].includes(type) ? type : 'rect';
+    if (typeof document !== 'undefined') {
+      $$('.shape-btn').forEach((item) =>
+        item.classList.toggle('is-active', item.dataset.shapeType === this.state.shape.type),
+      );
+    }
+    this.clearShapePreview();
+    this.setTool('shape');
+  }
+
+  clearShapePreview() {
+    this._shapePending = null;
+    if (this._shapePreviewEl?.parentNode) this._shapePreviewEl.remove();
+    this._shapePreviewEl = null;
+    if (this.el.shapeApplyBtn) this.el.shapeApplyBtn.disabled = true;
+    if (this.el.shapeCancelBtn) this.el.shapeCancelBtn.disabled = true;
+    if (this.el.shapeHint) this.el.shapeHint.textContent = '在模型上单击生成预览，确认后再贴到模型。';
+  }
+
+  handleShapePointerDown(event) {
+    if (this.state.tool !== 'shape') return false;
+    if (this.state.mode !== 'paint' || event.button !== 0) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    const hit = this.viewer?.getIntersection(event.clientX, event.clientY);
+    if (!hit?.point) {
+      this.toasts.error('没有命中模型表面，请单击可见部件');
+      return true;
+    }
+    const { canvas, label } = this.buildShapeCanvas();
+    this.clearShapePreview();
+    this._shapePending = {
       hit,
-      stamp: {
-        rotation: 0,
-        flipX: false,
-        flipY: false,
-        opacity: 100,
-        blend: 'source-over',
-      },
-    }).catch((error) => {
-      this.toasts.error(`图形放置失败：${error.message}`);
-    });
+      image: canvas,
+      label,
+      clientX: event.clientX,
+      clientY: event.clientY,
+    };
+    const img = document.createElement('img');
+    img.src = canvas.toDataURL('image/png');
+    const size = Math.max(24, Math.round(this.state.brush.size));
+    img.style.cssText = `position:absolute;left:${event.clientX - this.el.stage.getBoundingClientRect().left}px;top:${event.clientY - this.el.stage.getBoundingClientRect().top}px;width:${size}px;height:${size}px;transform:translate(-50%,-50%);pointer-events:none;opacity:.62;outline:2px dashed #ffd27a;outline-offset:2px;z-index:30;`;
+    this.el.stage.appendChild(img);
+    this._shapePreviewEl = img;
+    if (this.el.shapeApplyBtn) this.el.shapeApplyBtn.disabled = false;
+    if (this.el.shapeCancelBtn) this.el.shapeCancelBtn.disabled = false;
+    if (this.el.shapeHint) {
+      this.el.shapeHint.textContent = `已预览${label}，点击“贴到模型”确认，或重新单击调整位置。`;
+    }
     return true;
+  }
+
+  async applyShape() {
+    const pending = this._shapePending;
+    if (!pending) return;
+    this.clearShapePreview();
+    try {
+      await this.placeDecalLayer({
+        asset: {
+          id: `shape-${Date.now()}`,
+          name: pending.label,
+          src: pending.image.toDataURL('image/png'),
+        },
+        image: pending.image,
+        hit: pending.hit,
+        stamp: {
+          rotation: 0,
+          flipX: false,
+          flipY: false,
+          opacity: 100,
+          blend: 'source-over',
+        },
+      });
+      this.toasts.success(`${pending.label}已贴到模型`, 2200);
+    } catch (error) {
+      this.toasts.error(`图形放置失败：${error.message}`);
+    }
   }
 
   async placeDecalLayer({ asset, image, hit, stamp }) {
@@ -7360,13 +7445,13 @@ class WarpaintApp {
           this.setTool('stamp');
           break;
         case 'r':
-          this.setTool('rect');
+          this.setShapeType('rect');
           break;
         case 'o':
-          this.setTool('ellipse');
+          this.setShapeType('ellipse');
           break;
         case 'l':
-          this.setTool('line');
+          this.setShapeType('line');
           break;
         case 'v':
           this.setMode(this.state.mode === 'view' ? 'paint' : 'view');

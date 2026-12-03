@@ -81,14 +81,8 @@
             <button class="rail-tool" data-tool="stamp" title="图片图章 (T)">
               <span data-icon="stamp"></span><span class="rail-key">T</span><small>图章</small>
             </button>
-            <button class="rail-tool" data-tool="rect" title="矩形图形">
-              <span data-icon="box"></span><span class="rail-key">R</span><small>矩形</small>
-            </button>
-            <button class="rail-tool" data-tool="ellipse" title="椭圆图形">
-              <span data-icon="grid"></span><span class="rail-key">O</span><small>椭圆</small>
-            </button>
-            <button class="rail-tool" data-tool="line" title="直线图形">
-              <span data-icon="crop"></span><span class="rail-key">L</span><small>直线</small>
+            <button class="rail-tool" data-tool="shape" title="图形栏 (R / O / L)">
+              <span data-icon="box"></span><span class="rail-key">R</span><small>图形</small>
             </button>
           </div>
           <div class="rail-sep"></div>
@@ -588,6 +582,20 @@
           </div>
 
           <div class="right-scroll">
+            <section class="property-section" id="shapeSection" hidden>
+              <div class="section-heading"><span>图形栏</span><span class="section-en">SHAPES</span></div>
+              <div class="shape-grid">
+                <button class="shape-btn is-active" data-shape-type="rect" type="button">矩形</button>
+                <button class="shape-btn" data-shape-type="ellipse" type="button">椭圆</button>
+                <button class="shape-btn" data-shape-type="line" type="button">直线</button>
+              </div>
+              <div class="shape-actions">
+                <button class="btn btn-quiet" id="shapeApplyBtn" type="button" disabled>贴到模型</button>
+                <button class="btn btn-quiet" id="shapeCancelBtn" type="button" disabled>取消</button>
+              </div>
+              <p class="shape-hint" id="shapeHint">在模型上单击生成预览，确认后再贴到模型。</p>
+            </section>
+
             <section class="property-section" id="colorSection">
               <div class="section-heading"><span>颜色</span><span class="section-en">COLOR</span></div>
               <div class="color-control">
