@@ -55,6 +55,12 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
     <button class="tool" data-tool="fill">填充</button>
     <button class="tool" data-tool="gradient">渐变</button>
     <button class="tool" data-tool="picker">吸管</button>
+    <button class="tool" data-tool="smudge">涂抹</button>
+    <button class="tool" data-tool="dodge">减淡</button>
+    <button class="tool" data-tool="burn">加深</button>
+    <button class="tool" data-tool="sponge">海绵</button>
+    <button class="tool" data-tool="clone">仿制</button>
+    <button class="tool" data-tool="text">文字</button>
     <button class="tool" data-tool="marquee">选框</button>
     <button id="clearSel" style="width:100%;margin-bottom:8px">清除选区</button>
     <label>颜色</label>
@@ -88,6 +94,7 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
     <label>不透明度 <span id="opacityLabel">100</span>%</label>
     <input type="range" id="opacity" min="0" max="100" value="100"/>
     <button id="maskBtn" style="width:100%;margin-top:10px">编辑蒙版</button>
+    <div class="row" style="margin-top:8px"><button id="blurLayer">模糊</button><button id="sharpenLayer">锐化</button><button id="lightLayer">提亮</button></div>
     <div class="hint">蒙版：画笔擦除隐藏，Alt 恢复；再次点击关闭蒙版编辑。</div>
   </aside>
 </main>
@@ -226,13 +233,64 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
     brush.color = hex; $('color').value = hex;
   }
 
+  function specialAt(p) {
+    const layer = activeLayer(); if (!layer) return;
+    const c = layer.canvas.getContext('2d');
+    const radius = Math.max(2, brush.size / 2);
+    c.save(); applyClip(c);
+    if (state.tool === 'clone') {
+      if (!state.cloneSource) { c.restore(); return; }
+      c.beginPath(); c.arc(p.x, p.y, radius, 0, Math.PI * 2); c.clip();
+      c.globalAlpha = Math.max(0.05, brush.flow);
+      c.drawImage(layer.canvas, state.cloneSource.x - p.x, state.cloneSource.y - p.y);
+      c.restore(); render(); return;
+    }
+    if (state.tool === 'smudge') {
+      c.beginPath(); c.arc(p.x, p.y, radius, 0, Math.PI * 2); c.clip();
+      c.globalAlpha = Math.max(0.05, brush.flow * 0.5);
+      c.filter = 'blur(2px)';
+      c.drawImage(layer.canvas, 0, 0);
+      c.filter = 'none'; c.restore(); render(); return;
+    }
+    const x0 = Math.max(0, Math.floor(p.x - radius)), y0 = Math.max(0, Math.floor(p.y - radius));
+    const w = Math.min(layer.canvas.width - x0, Math.ceil(radius * 2)), h = Math.min(layer.canvas.height - y0, Math.ceil(radius * 2));
+    if (w <= 0 || h <= 0) { c.restore(); return; }
+    const img = c.getImageData(x0, y0, w, h); const d = img.data;
+    const amount = Math.max(1, Math.round(20 * brush.flow));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if ((x + x0 - p.x) ** 2 + (y + y0 - p.y) ** 2 > radius * radius) continue;
+      const i = (y * w + x) * 4;
+      if (state.tool === 'dodge') { d[i] = Math.min(255, d[i] + amount); d[i+1] = Math.min(255, d[i+1] + amount); d[i+2] = Math.min(255, d[i+2] + amount); }
+      else if (state.tool === 'burn') { d[i] = Math.max(0, d[i] - amount); d[i+1] = Math.max(0, d[i+1] - amount); d[i+2] = Math.max(0, d[i+2] - amount); }
+      else if (state.tool === 'sponge') { const gray = (d[i] + d[i+1] + d[i+2]) / 3; d[i] += (gray - d[i]) * 0.25; d[i+1] += (gray - d[i+1]) * 0.25; d[i+2] += (gray - d[i+2]) * 0.25; }
+    }
+    c.putImageData(img, x0, y0); c.restore(); render();
+  }
+  function applyFilter(mode) {
+    const l = activeLayer(); if (!l) return; pushUndo();
+    const tmp = document.createElement('canvas'); tmp.width = l.canvas.width; tmp.height = l.canvas.height;
+    const tc = tmp.getContext('2d'); tc.drawImage(l.canvas, 0, 0);
+    const c = l.canvas.getContext('2d'); c.save(); applyClip(c); c.clearRect(0, 0, l.canvas.width, l.canvas.height);
+    if (mode === 'blur') c.filter = 'blur(4px)';
+    if (mode === 'sharpen') c.filter = 'contrast(1.35) saturate(1.05)';
+    if (mode === 'light') c.filter = 'brightness(1.12)';
+    c.drawImage(tmp, 0, 0); c.filter = 'none'; c.restore(); render();
+  }
   canvas.addEventListener('pointerdown', (e) => {
     if (!activeLayer()) return;
     brush.alt = e.altKey; const p = point(e);
     if (state.tool === 'picker') { pickColor(p); return; }
+    if (state.tool === 'text') {
+      const text = prompt('输入文字'); if (!text) return;
+      const l = activeLayer(); const c = l.canvas.getContext('2d'); pushUndo(); c.save(); applyClip(c);
+      c.fillStyle = brush.color; c.font = 'bold ' + Math.max(12, brush.size) + 'px "Microsoft YaHei",sans-serif'; c.textBaseline = 'middle';
+      c.fillText(text, p.x, p.y); c.restore(); render(); return;
+    }
+    if (state.tool === 'clone' && e.altKey) { state.cloneSource = p; render(); return; }
     if (state.tool === 'marquee') { state.dragStart = p; state.selection = { x: p.x, y: p.y, w: 0, h: 0 }; render(); canvas.setPointerCapture(e.pointerId); return; }
     if (state.tool === 'fill') { pushUndo(); bucket(p); return; }
     if (state.tool === 'gradient') { gradientStart = p; state.last = p; canvas.setPointerCapture(e.pointerId); return; }
+    if (['smudge','dodge','burn','sponge','clone'].includes(state.tool)) { state.drawing = true; state.last = p; pushUndo(); specialAt(p); canvas.setPointerCapture(e.pointerId); return; }
     state.drawing = true; state.last = p; pushUndo(); dab((state.maskEditing ? activeLayer().mask : activeLayer().canvas).getContext('2d'), p); render(); canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -242,6 +300,7 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
     }
     if (state.tool === 'gradient' && gradientStart) { state.last = p; return; }
     if (!state.drawing) return;
+    if (['smudge','dodge','burn','sponge','clone'].includes(state.tool)) { specialAt(p); state.last = p; return; }
     strokeTo(p); render();
   });
   window.addEventListener('pointerup', (e) => {
@@ -258,6 +317,9 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
   $('flow').oninput = (e) => { brush.flow = +e.target.value / 100; $('flowLabel').textContent = e.target.value; };
   document.querySelectorAll('.tool').forEach(btn => btn.onclick = () => { state.tool = btn.dataset.tool; document.querySelectorAll('.tool').forEach(b => b.classList.toggle('active', b === btn)); });
   $('clearSel').onclick = () => { state.selection = null; render(); };
+  $('blurLayer').onclick = () => applyFilter('blur');
+  $('sharpenLayer').onclick = () => applyFilter('sharpen');
+  $('lightLayer').onclick = () => applyFilter('light');
   $('addLayer').onclick = () => { const l = newLayer('图层 ' + (state.layers.length + 1)); state.layers.push(l); state.active = l.id; render(); };
   $('dupLayer').onclick = () => { const src = activeLayer(); if (!src) return; const l = newLayer(src.name + ' 副本'); l.canvas.getContext('2d').drawImage(src.canvas, 0, 0); l.mask.getContext('2d').drawImage(src.mask, 0, 0); state.layers.push(l); state.active = l.id; render(); };
   $('delLayer').onclick = () => { if (state.layers.length <= 1) return; state.layers = state.layers.filter(l => l.id !== state.active); state.active = state.layers[state.layers.length - 1].id; render(); };
