@@ -38,6 +38,7 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
 .hint{font-size:10px;color:var(--muted);line-height:1.5;margin-top:8px}
 .modal[hidden]{display:none!important}.modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:100}.modal-box{background:#171b18;border:1px solid #3a3f3a;padding:16px;border-radius:10px;width:320px}.modal-box h3{margin:0 0 10px;color:#d6a34b;font-size:13px}.modal-box input{width:100%;padding:8px;background:#0f1211;border:1px solid #2b302d;color:#e8e2d4;border-radius:6px;margin-bottom:10px}.modal-box .row{display:flex;gap:8px}.modal-box button{flex:1}
 .history-list{max-height:110px;overflow:auto;border-top:1px solid #2b302d;margin:6px 0 2px;padding-top:6px}.history-list button{display:block;width:100%;text-align:left;font-size:10px;padding:4px 6px;margin-bottom:2px;background:#101312;border-color:#242824}
+.menubar{display:flex;gap:4px;padding:4px 12px;background:#101312;border-bottom:1px solid #2b302d}.menu{position:relative}.menu>button{background:none;border:none;padding:4px 10px;font-size:12px}.menu-pop{position:absolute;top:100%;left:0;background:#171b18;border:1px solid #3a3f3a;border-radius:8px;min-width:160px;padding:6px;display:none;z-index:50}.menu.open .menu-pop{display:block}.menu-pop button{display:block;width:100%;text-align:left;border:none;background:none;padding:6px 8px;font-size:12px}.menu-pop button:hover{background:#222822}
 </style>
 </head>
 <body>
@@ -49,6 +50,13 @@ select{width:100%;background:#0f1211;border:1px solid var(--line);color:var(--te
   <button id="cancel">取消</button>
   <button class="primary" id="save">保存到素材区</button>
 </header>
+<nav class="menubar">
+  <div class="menu"><button data-menu>文件</button><div class="menu-pop"><button data-action="save">保存到素材区</button><button data-action="cancel">取消</button></div></div>
+  <div class="menu"><button data-menu>编辑</button><div class="menu-pop"><button data-action="undo">撤销</button><button data-action="clearSel">清除选区</button></div></div>
+  <div class="menu"><button data-menu>图像</button><div class="menu-pop"><button data-action="adjust">应用亮度/对比度</button><button data-action="transform">应用变换</button></div></div>
+  <div class="menu"><button data-menu>图层</button><div class="menu-pop"><button data-action="addLayer">新建图层</button><button data-action="addAdjust">新建调整层</button><button data-action="dupLayer">复制图层</button><button data-action="delLayer">删除图层</button></div></div>
+  <div class="menu"><button data-menu>滤镜</button><div class="menu-pop"><button data-filter="blur">模糊</button><button data-filter="sharpen">锐化</button><button data-filter="gray">灰度</button><button data-filter="invert">反相</button><button data-filter="pixel">像素化</button><button data-filter="noise">噪点</button><button data-filter="posterize">色调分离</button><button data-filter="emboss">浮雕</button></div></div>
+</nav>
 <main>
   <aside>
     <h3>工具</h3>
@@ -459,6 +467,10 @@ function layerById(id) { return state.layers.find(l => l.id === id); }
     state.drawing = false;
   });
 
+  document.querySelectorAll('.menu > button').forEach(btn => btn.onclick = (e) => { e.stopPropagation(); const menu = btn.parentElement; document.querySelectorAll('.menu').forEach(m => { if (m !== menu) m.classList.remove('open'); }); menu.classList.toggle('open'); });
+  window.addEventListener('click', () => document.querySelectorAll('.menu').forEach(m => m.classList.remove('open')));
+  document.querySelectorAll('.menu-pop [data-action]').forEach(btn => btn.onclick = () => { const a = btn.dataset.action; const map = { save: () => $('save').click(), cancel: () => $('cancel').click(), undo: () => undo(), clearSel: () => { state.selection = null; render(); }, adjust: () => $('applyAdjust').click(), transform: () => $('applyTransform').click(), addLayer: () => $('addLayer').click(), addAdjust: () => $('addAdjust').click(), dupLayer: () => $('dupLayer').click(), delLayer: () => $('delLayer').click() }; map[a]?.(); document.querySelectorAll('.menu').forEach(m => m.classList.remove('open')); });
+  document.querySelectorAll('.menu-pop [data-filter]').forEach(btn => btn.onclick = () => { applyFilter(btn.dataset.filter); document.querySelectorAll('.menu').forEach(m => m.classList.remove('open')); });
   $('color').oninput = (e) => { brush.color = e.target.value; };
   $('size').oninput = (e) => { brush.size = +e.target.value; $('sizeLabel').textContent = brush.size; };
   $('hard').oninput = (e) => { brush.hardness = +e.target.value / 100; $('hardLabel').textContent = e.target.value; };
