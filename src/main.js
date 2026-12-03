@@ -321,6 +321,7 @@ const IDS = {
   assetDragGhost: 'assetDragGhost',
   assetCount: 'assetCount',
   importAssetBtn: 'importAssetBtn',
+  editAssetBtn: 'editAssetBtn',
   assetAddTile: 'assetAddTile',
   modelFormatBadge: 'modelFormatBadge',
   modelCardName: 'modelCardName',
@@ -2434,6 +2435,52 @@ class WarpaintApp {
     this.toasts.show('浏览器版本请直接关闭当前标签页', 'info', 4200);
   }
 
+  openAssetEditor() {
+    if (!window.desktop?.assetEditor) {
+      this.toasts.error('素材编辑器仅在桌面版可用');
+      return;
+    }
+    const asset =
+      this.assetLibrary?.selected ||
+      this.assetLibrary?.assets?.find((entry) => entry.id === this.assetLibrary?.selectedId);
+    if (asset?.src) {
+      window.desktop.assetEditor.open({
+        dataUrl: asset.src,
+        name: asset.name || '素材',
+        width: asset.width || 1024,
+        height: asset.height || 1024,
+      });
+    } else {
+      window.desktop.assetEditor.open({
+        name: '新素材',
+        width: 1024,
+        height: 1024,
+      });
+    }
+  }
+
+  async handleAssetEditorResult(payload) {
+    if (!payload?.dataUrl) return;
+    try {
+      const response = await fetch(payload.dataUrl);
+      const blob = await response.blob();
+      const name = (payload.name || '新素材').replace(/[\\/:*?"<>|]+/g, '_');
+      const file = new File([blob], `${name}.png`, { type: 'image/png' });
+      const result = await this.assetLibrary.addFiles([file]);
+      const asset = result?.assets?.[0];
+      if (asset) {
+        this.assetLibrary.select(asset.id);
+        this.renderAssets();
+        this.setPanel('assets');
+        this.toasts.success(`素材「${asset.name}」已保存到素材区`, 3200);
+      } else {
+        this.toasts.error(result?.errors?.[0] || '素材保存失败');
+      }
+    } catch (error) {
+      this.toasts.error(`素材保存失败：${error.message}`, 5000);
+    }
+  }
+
   requestImageImport() {
     if (this.state.busy) return;
     this.el.imageFileInput.click();
@@ -2687,6 +2734,8 @@ class WarpaintApp {
   }
 
   bindAssetControls() {
+    this.el.editAssetBtn?.addEventListener('click', () => this.openAssetEditor());
+    window.desktop?.assetEditor?.onSave((payload) => this.handleAssetEditorResult(payload));
     this.el.importAssetBtn.addEventListener('click', () => this.requestImageImport());
     this.el.assetAddTile.addEventListener('click', () => this.requestImageImport());
     this.el.assetGrid.addEventListener('click', async (event) => {

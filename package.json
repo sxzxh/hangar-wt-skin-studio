@@ -1,0 +1,33 @@
+{
+  "name": "warpaint-studio",
+  "version": "1.5.2",
+  "private": true,
+  "type": "module",
+  "description": "HANGAR · 战雷涂装工坊 — 本地 3D 模型涂装绘制工作台",
+  "author": "HANGAR Studio",
+  "license": "MIT",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "desktop": "electron .",
+    "dist": "npm run build && electron-builder --win nsis portable",
+    "dist:installer": "npm run build && electron-builder --win nsis",
+    "dist:portable": "npm run build && electron-builder --win portable"
+  },
+  "dependencies": {
+    "@fontsource/rajdhani": "5.3.0",
+    "jszip": "3.10.2",
+    "three": "0.187.0",
+    "three-mesh-bvh": "0.9.18",
+    "xatlas-wasm": "0.2.0"
+  },
+  "devDependencies": {
+    "electron": "45.3.4",
+    "electron-builder": "26.18.0",
+    "lucide": "^1.83.0",
+    "playwright-core": "1.65.1",
+    "vite": "8.3.8"
+  }
+}
