@@ -409,7 +409,9 @@ async function scanObjTree(root, depth = 0, out = []) {
   return out;
 }
 
-async function collectCdkBundle(root, selectedObj) {
+const BUNDLE_BYTE_LIMIT = 120 * 1024 * 1024;
+
+async function collectCdkBundle(root, selectedObj, withData = true) {
   const files = [];
   const walk = async (dir, depth) => {
     if (depth > 5 || files.length >= 300) return;
@@ -436,7 +438,8 @@ async function collectCdkBundle(root, selectedObj) {
       files.push({
         name: entry.name,
         relativePath: path.relative(root, full),
-        data: new Uint8Array(await fsp.readFile(full)),
+        size: stat.size,
+        data: withData ? new Uint8Array(await fsp.readFile(full)) : undefined,
       });
     }
   };
@@ -686,13 +689,33 @@ async function runHeadlessExtractor({ gameDir, vehicle, outputDir, lod = 0 }) {
   }
   const modelPath = payload.obj || (await findLatestModel(vehicleDir));
   if (!modelPath) throw new Error('Dagor 提取器没有输出 OBJ');
-  const files = await collectCdkBundle(path.dirname(modelPath), modelPath);
+  const root = path.dirname(modelPath);
+  const meta = await collectCdkBundle(root, modelPath, false);
+  const totalBytes = meta.reduce((sum, file) => sum + (file.size || 0), 0);
+  const usedLod = Number(payload.lod) || 0;
+  if (totalBytes > BUNDLE_BYTE_LIMIT && usedLod < 2) {
+    const retry = await runHeadlessExtractor({
+      gameDir,
+      vehicle,
+      outputDir,
+      lod: usedLod + 1,
+    });
+    retry.lodFallback = { from: usedLod, to: usedLod + 1, bytes: totalBytes };
+    return retry;
+  }
+  if (totalBytes > BUNDLE_BYTE_LIMIT) {
+    throw new Error(
+      `模型资源过大（${Math.round(totalBytes / (1024 * 1024))} MB），超过导入上限；请改用更高的 LOD 或更低的贴图分辨率后重试`,
+    );
+  }
+  const files = await collectCdkBundle(root, modelPath, true);
   return {
     modelPath,
-    root: path.dirname(modelPath),
+    root,
     outputDir: vehicleDir,
     files,
     payload,
+    totalBytes,
     log: String(result.log || '').trim().slice(-1800),
   };
 }
