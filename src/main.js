@@ -1354,6 +1354,14 @@ class WarpaintApp {
         8000,
       );
     }
+    const skippedParts = result.payload?.skippedParts?.length || 0;
+    if (skippedParts) {
+      this.toasts.show(
+        `已跳过 ${skippedParts} 个火焰/武器部件，只导入机体${result.payload?.matchWarning ? `（${result.payload.matchWarning}）` : ''}`,
+        'info',
+        7000,
+      );
+    }
     const files = (result.files || []).map(
       (file) =>
         new File([file.data], file.name, {

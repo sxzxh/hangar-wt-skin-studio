@@ -2,6 +2,7 @@ import argparse
 import difflib
 import json
 import os
+import re
 import struct
 import sys
 import traceback
@@ -33,6 +34,79 @@ EXCLUDE = (
     "_animtree",
     "_char",
 )
+
+EFFECT_TOKENS = {"fire", "fx", "light", "lights"}
+EFFECT_PREFIXES = (
+    "flame",
+    "smoke",
+    "trail",
+    "contrail",
+    "afterburner",
+    "burner",
+    "effect",
+    "sprite",
+    "flare",
+    "spark",
+    "debris",
+    "dust",
+    "impostor",
+    "glow",
+)
+EFFECT_SUBSTRINGS = ("prop_blur", "prop_disc", "blur_disc")
+
+WEAPON_PREFIXES = (
+    "lau_",
+    "us_lau_",
+    "agm_",
+    "aim_9",
+    "aim_7",
+    "aim_120",
+    "aim9",
+    "gbu_",
+    "r_3",
+    "r_60",
+    "r_73",
+    "r_27",
+    "r_77",
+    "s5k",
+    "s8k",
+    "s24",
+    "fab_",
+    "ofab_",
+    "betab_",
+    "m117",
+    "mk_8",
+    "zuni",
+    "hydra",
+    "fuel_tank",
+    "us_fuel_tank",
+    "drop_tank",
+    "lantirn",
+)
+WEAPON_SUBSTRINGS = ("_bomb_locks", "_rocket_locks")
+
+
+def name_tokens(name):
+    return [token for token in re.split(r"[^a-z0-9]+", str(name or "").lower()) if token]
+
+
+def is_effect_part(name):
+    low = str(name or "").lower()
+    if any(marker in low for marker in EFFECT_SUBSTRINGS):
+        return True
+    for token in name_tokens(name):
+        if token in EFFECT_TOKENS:
+            return True
+        if token.startswith(EFFECT_PREFIXES):
+            return True
+    return False
+
+
+def is_weapon_part(name):
+    low = str(name or "").lower()
+    if any(marker in low for marker in WEAPON_SUBSTRINGS):
+        return True
+    return low.startswith(WEAPON_PREFIXES)
 
 
 def find_res_root(game):
@@ -122,75 +196,131 @@ def read_grp_names(grp_path):
         return []
 
 
-def vehicle_aliases(vehicle):
-    base = str(vehicle or "").strip().lower()
-    if base.startswith("template_"):
-        base = base[len("template_"):]
-    candidates = [base]
-    if base.startswith("us_"):
-        candidates.append("usa_" + base[3:])
-    elif base.startswith("usa_"):
-        candidates.append("us_" + base[4:])
-    aliases = []
-    for alias in candidates:
-        if alias and alias not in aliases:
-            aliases.append(alias)
-    return aliases
+NATION_TOKENS = {
+    "usa", "us", "ussr", "su", "ru", "germany", "germ", "de",
+    "jp", "japan", "ja", "uk", "britain", "gb", "cn", "china",
+    "fr", "france", "it", "italy", "se", "sweden", "il", "israel",
+}
+
+GENERIC_TOKENS = {"tank", "aircraft", "plane", "ship", "destroyer", "cruiser", "battleship"}
+
+NODE_THRESHOLD = 84
+
+
+def tokenize_name(value):
+    text = str(value or "").strip().lower()
+    if text.startswith("template_"):
+        text = text[len("template_"):]
+    for char in "/\\- .":
+        text = text.replace(char, "_")
+    tokens = [token for token in text.split("_") if token]
+    if tokens and tokens[0] == "us":
+        tokens[0] = "usa"
+    return [token for token in tokens if token not in GENERIC_TOKENS]
+
+
+def strip_nation(tokens):
+    if tokens and tokens[0] in NATION_TOKENS and len(tokens) > 1:
+        return list(tokens[1:])
+    return list(tokens)
+
+
+def node_score(variants, name):
+    """按节点名给载具 ID 打分：完全相同 > 去国家前缀相同 > 前缀 > 后缀 > 去分隔符相同。"""
+    name_tokens = tokenize_name(name)
+    if not name_tokens:
+        return 0
+    name_core = strip_nation(name_tokens)
+    best = 0
+    for vehicle_tokens in variants:
+        vehicle_core = strip_nation(vehicle_tokens)
+        if name_tokens == vehicle_tokens:
+            return 100
+        if vehicle_core and name_core == vehicle_core:
+            best = max(best, 98)
+        if vehicle_core and name_tokens == vehicle_core:
+            best = max(best, 97)
+        if name_core == vehicle_tokens:
+            best = max(best, 97)
+        if not vehicle_core:
+            continue
+        if len(name_core) > len(vehicle_core) and name_core[: len(vehicle_core)] == vehicle_core:
+            best = max(best, 94 - min(8, len(name_core) - len(vehicle_core)))
+        if len(vehicle_core) > len(name_core) and vehicle_core[: len(name_core)] == name_core:
+            best = max(best, 90 - min(8, len(vehicle_core) - len(name_core)))
+        if len(name_core) > len(vehicle_core) and name_core[-len(vehicle_core):] == vehicle_core:
+            best = max(best, 89 - min(8, len(name_core) - len(vehicle_core)))
+        joined_vehicle = "".join(vehicle_core)
+        joined_name = "".join(name_core)
+        if joined_vehicle and joined_vehicle == joined_name:
+            best = max(best, 96)
+        if joined_vehicle and len(joined_name) > len(joined_vehicle) and joined_name.startswith(joined_vehicle):
+            best = max(best, 92 - min(8, len(joined_name) - len(joined_vehicle)))
+        if joined_name and len(joined_vehicle) > len(joined_name) and joined_vehicle.startswith(joined_name):
+            best = max(best, 88 - min(8, len(joined_vehicle) - len(joined_name)))
+    return best
 
 
 def resolve_vehicle(res_root, vehicle):
-    """定位载具模型：先按 GRP 文件名，再按包内节点名（新版聚合包）。"""
-    aliases = vehicle_aliases(vehicle)
-    if not aliases:
+    """定位载具模型：以 GRP 包内节点名为主要依据（f_15ex 那种聚合包也能命中）。"""
+    base_tokens = tokenize_name(vehicle)
+    if not base_tokens:
         raise RuntimeError("载具名为空")
+    variants = [base_tokens]
+    if strip_nation(base_tokens) != base_tokens:
+        variants.append(strip_nation(base_tokens))
     grps = list_grps(res_root)
 
-    for grp in grps:
-        if grp.stem.lower() in aliases:
-            return {"grp": grp, "model": None, "source": "文件名", "aliases": aliases}
-
-    for grp in grps:
-        stem = grp.stem.lower()
-        if any(stem.endswith("_" + alias) for alias in aliases):
-            return {"grp": grp, "model": None, "source": "文件名后缀", "aliases": aliases}
-
-    prefix_hit = None
+    best = None
     scanned = 0
     for grp in grps:
         names = read_grp_names(grp)
         if not names:
             continue
         scanned += 1
-        lookup = {}
-        for name in names:
-            lookup.setdefault(name.lower(), name)
-        for alias in aliases:
-            if alias in lookup:
-                return {
-                    "grp": grp,
-                    "model": lookup[alias],
-                    "source": "聚合包节点",
-                    "aliases": aliases,
-                }
+        category_rank = 0 if grp.parent.name.lower() in {"aircrafts", "tanks", "ships"} else 1
         for name in names:
             low = name.lower()
             if any(token in low for token in EXCLUDE):
                 continue
-            if any(low.startswith(alias + "_") for alias in aliases):
-                key = (len(name), str(grp).lower(), name)
-                if prefix_hit is None or key < prefix_hit[0]:
-                    prefix_hit = (key, grp, name)
-    if prefix_hit is not None:
+            score = node_score(variants, name)
+            if score < NODE_THRESHOLD:
+                continue
+            key = (score, -len(name), -category_rank)
+            if best is None or key > best[0]:
+                best = (key, grp, name)
+    if best is not None:
+        score = best[0][0]
         return {
-            "grp": prefix_hit[1],
-            "model": prefix_hit[2],
-            "source": "聚合包前缀",
-            "aliases": aliases,
+            "grp": best[1],
+            "model": best[2],
+            "source": "模型节点" if score >= 96 else "模型节点前缀",
+            "score": score,
+            "aliases": ["_".join(v) for v in variants],
         }
 
-    best = max(grps, key=lambda path: name_affinity(vehicle, path.stem), default=None)
-    if best is not None and name_affinity(vehicle, best.stem) >= 0.52:
-        return {"grp": best, "model": None, "source": "文件名近似", "aliases": aliases}
+    for grp in grps:
+        stem_tokens = tokenize_name(grp.stem)
+        if stem_tokens == base_tokens or (
+            strip_nation(stem_tokens) and strip_nation(stem_tokens) == strip_nation(base_tokens)
+        ):
+            return {"grp": grp, "model": None, "source": "文件名", "aliases": ["_".join(base_tokens)]}
+
+    joined_variants = {token for token in ("_".join(v) for v in variants) if token}
+    for grp in grps:
+        stem = grp.stem.lower()
+        if any(stem == value or stem.endswith("_" + value) for value in joined_variants):
+            return {"grp": grp, "model": None, "source": "文件名后缀", "aliases": sorted(joined_variants)}
+
+    best_grp = max(grps, key=lambda path: name_affinity(vehicle, path.stem), default=None)
+    if best_grp is not None and name_affinity(vehicle, best_grp.stem) >= 0.9:
+        if any(node_score(variants, name) >= 70 for name in read_grp_names(best_grp)):
+            return {
+                "grp": best_grp,
+                "model": None,
+                "source": "文件名近似",
+                "aliases": sorted(joined_variants),
+            }
 
     raise RuntimeError(
         f"找不到载具 GRP：{vehicle}（已扫描 {len(grps)} 个 GRP、{scanned} 个名字表，"
@@ -203,18 +333,21 @@ def pick_model_name(grp, vehicle):
         grp.getRealResEntry(i).getName()
         for i in range(grp.getRealResEntryCnt())
     ]
-    aliases = [vehicle]
-    if "_" in vehicle:
-        aliases.append(vehicle.split("_", 1)[1])
-    for alias in aliases:
-        for name in names:
-            if name == alias:
-                return name
-        for name in names:
-            if name.startswith(alias + "_") and not any(
-                token in name.lower() for token in EXCLUDE
-            ):
-                return name
+    variants = [tokenize_name(vehicle)]
+    core = strip_nation(variants[0])
+    if core and core != variants[0]:
+        variants.append(core)
+    scored = []
+    for name in names:
+        low = name.lower()
+        if any(token in low for token in EXCLUDE):
+            continue
+        score = node_score(variants, name)
+        if score > 0:
+            scored.append((score, -len(name), name))
+    if scored:
+        scored.sort(reverse=True)
+        return scored[0][2]
     candidates = [
         name for name in names
         if not any(token in name.lower() for token in EXCLUDE)
@@ -473,6 +606,8 @@ def main():
     parser.add_argument("--grp", default="")
     parser.add_argument("--dxp", default="")
     parser.add_argument("--no-textures", action="store_true")
+    parser.add_argument("--keep-effects", action="store_true")
+    parser.add_argument("--keep-attachments", action="store_true")
     parser.add_argument("--lod", type=int, default=0)
     args = parser.parse_args()
 
@@ -522,6 +657,14 @@ def main():
         except Exception:
             continue
     model = resource.getModel(max(0, int(args.lod)))
+    category = grp_path.parent.name.lower()
+    drop_effects = not args.keep_effects
+    drop_weapons = category == "aircrafts" and not args.keep_attachments
+    skipped = model.dropObjects(
+        lambda name: (drop_effects and is_effect_part(name))
+        or (drop_weapons and is_weapon_part(name))
+    )
+    model.pruneMaterials()
     before_objs = set(out_dir.glob("*.obj"))
     model.exportObj(str(out_dir), exportTexture=not args.no_textures)
     exported = sorted(set(out_dir.glob("*.obj")) - before_objs)
@@ -534,6 +677,10 @@ def main():
     obj_path = exported[-1]
     mtl_path = obj_path.with_suffix(".mtl")
     mtl_files = [mtl_path] if mtl_path.exists() else list(out_dir.glob("*.mtl"))
+    match_score = resolved.get("score", 0)
+    match_warning = ""
+    if resolved.get("source") in {"模型节点前缀", "文件名近似", "文件名后缀"}:
+        match_warning = f"近似匹配：{vehicle} → {model_name}"
     stripped = strip_problem_materials(out_dir, obj_path)
     flipped = fix_winding(out_dir, obj_path)
     textures = [] if args.no_textures else convert_textures(out_dir, mtl_files)
@@ -549,12 +696,15 @@ def main():
                 "dxp": [str(p) for p in dxp_paths],
                 "model": model_name,
                 "lod": max(0, int(args.lod)),
+                "matchScore": match_score,
+                "matchWarning": match_warning,
                 "obj": str(obj_path),
                 "mtl": str(mtl_path) if mtl_path.exists() else "",
                 "textures": textures,
                 "windingFlipped": flipped,
                 "strippedMaterials": stripped,
                 "textureAliases": repaired,
+                "skippedParts": skipped,
             },
             ensure_ascii=False,
         )
